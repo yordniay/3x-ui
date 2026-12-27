@@ -458,3 +458,9 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:5px;z-index:2
 .login-form .ant-input-prefix svg{display:block!important;vertical-align:middle!important}
 .login-form .ant-input-suffix{align-self:center!important;display:inline-flex!important;align-items:center!important;margin-top:auto!important;margin-bottom:auto!important}
 .login-form .ant-input{align-self:center!important}
+
+/* login: nombre SERVIC-NET con el mismo diseño del logo (globo rojo/azul/blanco) */
+.sn-login-hero .brand-name{position:relative;display:inline-block;padding-bottom:14px;font-style:italic!important;font-weight:900!important;letter-spacing:.02em!important;background:linear-gradient(180deg,#ffffff 0%,#ffffff 38%,#d7e3f2 52%,#8fa8c4 78%,#eef4fb 100%)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;text-shadow:none!important;filter:drop-shadow(0 2px 0 rgba(0,20,60,.55)) drop-shadow(0 0 14px rgba(120,180,255,.35))}
+.sn-login-hero .brand-name::after{content:"";position:absolute;left:2%;right:0;bottom:4px;height:3px;border-radius:99px;background:linear-gradient(90deg,#0057ff 0%,#37b6ff 42%,#ffffff 50%,#ff1f3d 58%,#c4001d 100%);box-shadow:0 0 10px rgba(55,182,255,.55),0 0 10px rgba(255,31,61,.45)}
+.sn-login-hero .brand-dash{background:linear-gradient(90deg,#0057ff,#ff1f3d)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;text-shadow:none!important}
+.sn-login-hero .brand-net{background:linear-gradient(100deg,#0047e0 0%,#0a7bff 34%,#7a3cff 55%,#ff1f3d 82%,#ff0028 100%)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;filter:drop-shadow(0 0 12px rgba(255,31,61,.45))}
