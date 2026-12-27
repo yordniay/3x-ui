@@ -87,7 +87,7 @@
 .sidebar-donate:hover,
 .sidebar-donate:focus-visible {
   background-color: rgba(236, 72, 153, 0.12);
-  color: #ec4899;
+  color: #e11d2e;
   transform: scale(1.08);
   outline: none;
 }
