@@ -520,3 +520,11 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:5px;z-index:2
 .content-shell .ant-card,.ant-card,.ov-card,.stat-card,.ov-vitals .ov-tile,.ov-bar-actions .ant-btn{
   background:linear-gradient(160deg,rgba(0,45,98,.62),rgba(4,20,48,.82))!important;
   border-color:rgba(255,255,255,.20)!important}
+
+/* Clientes móvil: buscador llena todo el recuadro, sin caja interna */
+@media(max-width:768px){
+  .clients-page .filter-bar.mobile .ant-input-affix-wrapper{flex:1 1 100%!important;width:100%!important;max-width:none!important;min-width:0!important;height:48px;align-items:center;padding:0 14px!important}
+  .clients-page .filter-bar.mobile .ant-input-affix-wrapper .ant-input{flex:1 1 auto!important;width:100%!important;min-width:0!important;background:transparent!important;border:0!important;box-shadow:none!important;min-height:0!important;height:auto!important;padding:0!important;font-size:16px}
+  .clients-page .filter-bar.mobile .ant-input-prefix{align-self:center;margin-inline-end:8px}
+  .clients-page .filter-bar.mobile .ant-input-suffix{align-self:center}
+}
