@@ -131,10 +131,6 @@ export default function SettingsPage() {
     if (allSetting.webPort === 2053) {
       out.push(t('pages.settings.warnDefaultPort'));
     }
-    const segs = window.location.pathname.split('/').length < 4;
-    if (segs && allSetting.webBasePath === '/') {
-      out.push(t('pages.settings.warnDefaultBasePath'));
-    }
     if (allSetting.subEnable) {
       let subPath = allSetting.subPath;
       if (allSetting.subURI) {
