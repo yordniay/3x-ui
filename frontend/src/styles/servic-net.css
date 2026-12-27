@@ -445,3 +445,5 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:5px;z-index:2
 .sn-login-hero .sn-login-logo{width:158px!important;height:158px!important;margin:0 auto 12px!important;border-radius:34px!important;
   box-shadow:0 24px 60px rgba(0,80,255,.45),0 14px 40px rgba(206,17,38,.5)!important}
 @media(max-width:420px){.sn-login-hero .sn-login-logo{width:132px!important;height:132px!important}}
+/* fix: el logo es imagen, no texto neón; sin recorte al texto */
+.sn-logo,.sn-login-hero .sn-login-logo{-webkit-background-clip:border-box!important;background-clip:border-box!important;filter:none!important}
