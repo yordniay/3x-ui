@@ -225,3 +225,10 @@ body.dark .ant-drawer-content,body.dark .ant-drawer-body,.ant-drawer-content,.an
   .clients-page .summary-stat{margin:0!important;padding:10px 12px!important;height:100%}
   .clients-page .summary-card .ant-statistic-title{white-space:normal!important}
 }
+
+/* SN único en escritorio: el menú lateral ya muestra el logo */
+@media(min-width:769px){.sn-home-brand{display:none!important}.sn-home-head{justify-content:flex-end!important}}
+/* Métricas de Xray: misma forma de mosaico que los demás botones */
+.ov-bar-range{flex:0 0 84px!important}
+.ov-bar-range .ant-btn{flex:0 0 92px!important;width:84px!important}
+.ov-bar-range .ant-select{width:84px!important}
