@@ -469,3 +469,8 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:5px;z-index:2
 .sn-logo,.sn-login-hero .sn-login-logo{background-size:cover!important;background-position:center!important;border:1px solid rgba(255,255,255,.22)!important}
 .sn-login-hero .sn-login-logo{width:168px!important;height:168px!important;border-radius:38px!important;box-shadow:0 28px 70px rgba(0,71,224,.5),0 18px 44px rgba(206,17,38,.55),inset 0 1px 0 rgba(255,255,255,.35)!important}
 @media(max-width:420px){.sn-login-hero .sn-login-logo{width:142px!important;height:142px!important}}
+
+/* menú seleccionado: texto blanco fuerte legible sobre rojo */
+.ant-menu-item-selected,.sider-nav .ant-menu-item-selected,.sider-utility .ant-menu-item-selected,.drawer-menu .ant-menu-item-selected,
+.ant-menu-item-selected .ant-menu-title-content,.ant-menu-item-selected a,.ant-menu-item-selected span,.ant-menu-item-selected .anticon{
+  color:#ffffff!important;opacity:1!important;font-weight:800!important;text-shadow:0 1px 3px rgba(0,0,0,.55)!important}
