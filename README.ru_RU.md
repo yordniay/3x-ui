@@ -9,9 +9,9 @@
 <p align="center"><strong>Conecta · Servicio · Soporte</strong></p>
 
 <p align="center">
-  <a href="https://github.com/yordniay/3x-ui/actions"><img src="https://github.com/yordniay/3x-ui/actions/workflows/release.yml/badge.svg" alt="Build"></a>
+  <a href="https://github.com/yordniay/YCR-PANEL/actions"><img src="https://github.com/yordniay/YCR-PANEL/actions/workflows/release.yml/badge.svg" alt="Build"></a>
   <a href="#"><img src="https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white" alt="GO Version"></a>
-  <a href="https://github.com/yordniay/3x-ui/releases/latest"><img src="https://img.shields.io/github/downloads/yordniay/3x-ui/total.svg" alt="Downloads"></a>
+  <a href="https://github.com/yordniay/YCR-PANEL/releases/latest"><img src="https://img.shields.io/github/downloads/yordniay/YCR-PANEL/total.svg" alt="Downloads"></a>
   <a href="https://www.gnu.org/licenses/gpl-3.0.en.html"><img src="https://img.shields.io/badge/license-GPL%20V3-blue.svg?longCache=true" alt="License"></a>
   <a href="https://pkg.go.dev/github.com/mhsanaei/3x-ui/v3"><img src="https://pkg.go.dev/badge/github.com/mhsanaei/3x-ui/v3.svg" alt="Go Reference"></a>
 </p>
@@ -73,18 +73,18 @@
 ## Быстрый старт
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/yordniay/3x-ui/main/install.sh) dev
+bash <(curl -Ls https://raw.githubusercontent.com/yordniay/YCR-PANEL/main/install.sh) dev
 
 Чтобы установить конкретную версию, добавьте её тег (например, `v3.7.0`):
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/yordniay/3x-ui/main/install.sh) dev
+bash <(curl -Ls https://raw.githubusercontent.com/yordniay/YCR-PANEL/main/install.sh) dev
 ```
 
 Чтобы установить скользящую **dev**-сборку (новейший предварительный релиз по каждому коммиту из ветки `main`, а не стабильный релиз), передайте `dev-latest`:
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/yordniay/3x-ui/main/install.sh) dev
+bash <(curl -Ls https://raw.githubusercontent.com/yordniay/YCR-PANEL/main/install.sh) dev
 ```
 
 Во время установки генерируются случайные имя пользователя, пароль и путь доступа. После установки выполните `x-ui`, чтобы открыть меню управления, где можно запускать/останавливать сервис, просматривать или сбрасывать учётные данные для входа, управлять SSL-сертификатами и многое другое.

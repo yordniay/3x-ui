@@ -9,9 +9,9 @@
 <p align="center"><strong>Conecta · Servicio · Soporte</strong></p>
 
 <p align="center">
-  <a href="https://github.com/yordniay/3x-ui/actions"><img src="https://github.com/yordniay/3x-ui/actions/workflows/release.yml/badge.svg" alt="Build"></a>
+  <a href="https://github.com/yordniay/YCR-PANEL/actions"><img src="https://github.com/yordniay/YCR-PANEL/actions/workflows/release.yml/badge.svg" alt="Build"></a>
   <a href="#"><img src="https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white" alt="GO Version"></a>
-  <a href="https://github.com/yordniay/3x-ui/releases/latest"><img src="https://img.shields.io/github/downloads/yordniay/3x-ui/total.svg" alt="Downloads"></a>
+  <a href="https://github.com/yordniay/YCR-PANEL/releases/latest"><img src="https://img.shields.io/github/downloads/yordniay/YCR-PANEL/total.svg" alt="Downloads"></a>
   <a href="https://www.gnu.org/licenses/gpl-3.0.en.html"><img src="https://img.shields.io/badge/license-GPL%20V3-blue.svg?longCache=true" alt="License"></a>
   <a href="https://pkg.go.dev/github.com/mhsanaei/3x-ui/v3"><img src="https://pkg.go.dev/badge/github.com/mhsanaei/3x-ui/v3.svg" alt="Go Reference"></a>
 </p>
@@ -73,18 +73,18 @@ SERVIC-NET 作为原始 X-UI 项目的增强分支（fork），增加了更广�
 ## 快速开始
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/yordniay/3x-ui/main/install.sh) dev
+bash <(curl -Ls https://raw.githubusercontent.com/yordniay/YCR-PANEL/main/install.sh) dev
 
 若要安装特定版本，请在命令后附加对应的标签（例如 `v3.7.0`）：
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/yordniay/3x-ui/main/install.sh) dev
+bash <(curl -Ls https://raw.githubusercontent.com/yordniay/YCR-PANEL/main/install.sh) dev
 ```
 
 若要安装滚动更新的 **dev** 版本（来自 `main` 的最新逐次提交预发布版本，而非稳定版本），请传入 `dev-latest`：
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/yordniay/3x-ui/main/install.sh) dev
+bash <(curl -Ls https://raw.githubusercontent.com/yordniay/YCR-PANEL/main/install.sh) dev
 ```
 
 安装过程中会生成随机的用户名、密码和访问路径。安装完成后，运行 `x-ui` 打开管理菜单，您可以在其中启动/停止服务、查看或重置登录凭据、管理 SSL 证书等。

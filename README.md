@@ -9,9 +9,9 @@
 <p align="center"><strong>Conecta · Servicio · Soporte</strong></p>
 
 <p align="center">
-  <a href="https://github.com/yordniay/3x-ui/actions"><img src="https://github.com/yordniay/3x-ui/actions/workflows/release.yml/badge.svg" alt="Build"></a>
+  <a href="https://github.com/yordniay/YCR-PANEL/actions"><img src="https://github.com/yordniay/YCR-PANEL/actions/workflows/release.yml/badge.svg" alt="Build"></a>
   <a href="#"><img src="https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white" alt="GO Version"></a>
-  <a href="https://github.com/yordniay/3x-ui/releases/latest"><img src="https://img.shields.io/github/downloads/yordniay/3x-ui/total.svg" alt="Downloads"></a>
+  <a href="https://github.com/yordniay/YCR-PANEL/releases/latest"><img src="https://img.shields.io/github/downloads/yordniay/YCR-PANEL/total.svg" alt="Downloads"></a>
   <a href="https://www.gnu.org/licenses/gpl-3.0.en.html"><img src="https://img.shields.io/badge/license-GPL%20V3-blue.svg?longCache=true" alt="License"></a>
   <a href="https://pkg.go.dev/github.com/mhsanaei/3x-ui/v3"><img src="https://pkg.go.dev/badge/github.com/mhsanaei/3x-ui/v3.svg" alt="Go Reference"></a>
 </p>
@@ -73,18 +73,18 @@ Built as an enhanced fork of the original X-UI project, SERVIC-NET adds broader 
 ## Quick Start
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/yordniay/3x-ui/main/install.sh) dev
+bash <(curl -Ls https://raw.githubusercontent.com/yordniay/YCR-PANEL/main/install.sh) dev
 
 To install a specific version, append its tag (e.g. `v3.7.0`):
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/yordniay/3x-ui/main/install.sh) dev
+bash <(curl -Ls https://raw.githubusercontent.com/yordniay/YCR-PANEL/main/install.sh) dev
 ```
 
 To install the rolling **dev** build (latest per-commit pre-release from `main`, not a stable release), pass `dev-latest`:
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/yordniay/3x-ui/main/install.sh) dev
+bash <(curl -Ls https://raw.githubusercontent.com/yordniay/YCR-PANEL/main/install.sh) dev
 ```
 
 During installation a random username, password, and access path are generated. After installation, run `x-ui` to open the management menu, where you can start/stop the service, view or reset your login credentials, manage SSL certificates, and more.
