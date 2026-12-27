@@ -167,15 +167,21 @@ export default function LoginPage() {
                 <Spin size="large" />
               </div>
             ) : (
-              <div className="login-card">
-                <div className="sn-login-logo" aria-hidden="true">SN</div>
-                <div className="brand">
-                  <span className="brand-name">SERVIC-NET</span>
-                  <span className="sn-tagline">Panel de control</span>
+              <div className="sn-login-shell">
+                <div className="sn-login-hero">
+                  <div className="sn-login-logo" aria-hidden="true">SN</div>
+                  <div className="brand">
+                    <span className="brand-name">SERVIC<span className="brand-dash">-</span>NET</span>
+                    <span className="sn-tagline">Servicios · Red · Soporte</span>
+                  </div>
+                  <p className="sn-hero-sub">Tus servicios, una red segura.</p>
                 </div>
+              <div className="login-card">
+                <div className="sn-welcome-pill">Bienvenido de nuevo</div>
                 <h2 className="welcome">
                   <b>{t('pages.login.title')}</b>
                 </h2>
+                <p className="sn-login-sub">Ingresa tus datos para continuar a SERVIC-NET.</p>
 
                 <FormProvider {...methods}>
                   <Form
@@ -239,7 +245,8 @@ export default function LoginPage() {
                   </Form>
                 </FormProvider>
                 <div className="sn-footer">SERVIC-NET · YCRNET</div>
-                              </div>
+              </div>
+              </div>
             )}
           </div>
         </Layout.Content>

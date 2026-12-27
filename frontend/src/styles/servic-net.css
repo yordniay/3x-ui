@@ -322,3 +322,46 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:5px;z-index:2
 .ov-bar-actions>*:nth-child(8) .ant-btn,.ov-bar-actions>.ant-btn:nth-child(8){border-color:rgba(250,204,21,.85)!important}
 .ov-bar-actions .ant-btn:hover .anticon{transform:scale(1.07)}
 .ov-bar-actions .ant-btn .anticon{transition:transform .15s ease}
+
+/* ===== Login diseño C: fondo dividido azul/rojo, tarjeta blanca ===== */
+.login-app{min-height:100vh;background:
+  radial-gradient(620px 420px at 92% 18%,rgba(255,70,90,.55),transparent 60%),
+  radial-gradient(700px 500px at -10% -5%,rgba(30,110,255,.65),transparent 62%),
+  linear-gradient(168deg,#002a8f 0%,#001f6e 34%,#0a1f7a 46%,#c4001d 47%,#e4002b 72%,#a30016 100%)!important}
+.login-content{background:transparent!important}
+.login-wrapper{align-items:flex-start!important;justify-content:center!important;padding:28px 16px 40px!important}
+.sn-login-shell{width:100%;max-width:440px;margin:0 auto;display:flex;flex-direction:column;align-items:center}
+.sn-login-hero{text-align:center;color:#fff;padding:18px 8px 22px;width:100%}
+.sn-login-hero .sn-login-logo{width:86px;height:64px;margin:0 auto 10px;border-radius:0;background:transparent!important;box-shadow:none;
+  font-size:52px;font-weight:900;font-style:italic;letter-spacing:-3px;color:#fff;text-shadow:4px 3px 0 #e4002b,-3px 2px 0 rgba(255,255,255,.35)}
+.sn-login-hero .brand{display:flex;flex-direction:column;align-items:center;gap:5px}
+.sn-login-hero .brand-name{font-size:36px!important;font-weight:900!important;letter-spacing:1px;color:#fff!important;line-height:1}
+.sn-login-hero .brand-dash{color:#ff3350}
+.sn-login-hero .sn-tagline{color:#dbe7ff;letter-spacing:.34em;font-size:11px;font-weight:700;text-transform:uppercase;margin:0}
+.sn-hero-sub{margin:14px 0 0;color:#eef3ff;font-size:15px}
+.login-card{width:100%;max-width:440px!important;background:#ffffff!important;color:#0a1f44!important;
+  border:0!important;border-radius:28px!important;padding:30px 26px 24px!important;
+  box-shadow:0 28px 60px rgba(0,10,50,.45)!important;backdrop-filter:none!important}
+.login-card::before{display:none!important}
+.sn-welcome-pill{display:table;margin:0 auto 14px;background:#e3eeff;color:#0057d9;font-size:11px;font-weight:800;
+  letter-spacing:.14em;text-transform:uppercase;padding:7px 16px;border-radius:9px}
+.login-card .welcome{text-align:center;font-size:27px!important;font-weight:800;color:#071a3d!important;margin:0 0 8px!important}
+.sn-login-sub{text-align:center;color:#5b6b84;font-size:14.5px;margin:0 0 24px}
+.login-form .ant-form-item-label>label{color:#33415c!important;font-weight:600}
+.login-form .ant-input-affix-wrapper{min-height:58px;border-radius:15px!important;background:#f2f6fd!important;
+  border:1.5px solid #d7e2f2!important;color:#0a1f44!important;padding:0 14px!important;box-shadow:none!important}
+.login-form .ant-input-affix-wrapper:focus-within{border-color:#0057d9!important;box-shadow:0 0 0 3px rgba(0,87,217,.16)!important}
+.login-form .ant-input{background:transparent!important;border:0!important;color:#0a1f44!important;box-shadow:none!important;font-size:16px}
+.login-form .ant-input::placeholder{color:#8a99b3!important}
+.login-form .ant-input-prefix{width:40px;height:40px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;
+  margin-right:10px;font-size:19px}
+.login-form .ant-form-item:nth-child(1) .ant-input-prefix{background:#dbeafe;color:#0057d9}
+.login-form .ant-form-item:nth-child(2) .ant-input-prefix{background:#ffe1e6;color:#e4002b}
+.login-form .ant-input-suffix{color:#7c8aa3}
+.login-form .ant-btn-primary{height:58px;border-radius:15px!important;font-size:17px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+  background:linear-gradient(90deg,#0047e0 0%,#6d28c9 52%,#ff1e3c 100%)!important;border:0!important;color:#fff!important;
+  box-shadow:0 14px 30px rgba(180,0,60,.35)!important}
+.login-form .ant-btn-primary:hover{filter:brightness(1.08)}
+.login-card .sn-footer{text-align:center;color:#8a99b3;font-size:12px;margin-top:18px;letter-spacing:.14em}
+.login-toolbar-btn{background:rgba(255,255,255,.16)!important;border:1px solid rgba(255,255,255,.45)!important;color:#fff!important;backdrop-filter:blur(8px)}
+@media(max-width:480px){.sn-login-hero .brand-name{font-size:31px!important}.login-card{padding:26px 20px 20px!important;border-radius:24px!important}}
