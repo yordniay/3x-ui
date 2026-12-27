@@ -8,6 +8,10 @@ import {
   DatabaseOutlined,
   HddOutlined,
   SwapOutlined,
+  BellOutlined,
+  SearchOutlined,
+  SlidersOutlined,
+  CalendarOutlined,
 } from '@ant-design/icons';
 
 import { HttpUtil, CPUFormatter, SizeFormatter, ClipboardManager, FileManager } from '@/utils';
@@ -21,6 +25,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { useStatusQuery } from '@/api/queries/useStatusQuery';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import AppSidebar from '@/layouts/AppSidebar';
+import { useCommandPalette } from '@/components/command-palette/useCommandPalette';
 import { LazyMount } from '@/components/utility';
 import { setMessageInstance } from '@/utils/messageBus';
 import OverviewActionBar from './OverviewActionBar';
@@ -66,6 +71,7 @@ export default function IndexPage() {
   const { isDark, isUltra, antdThemeConfig } = useTheme();
   const { status, fetched, fetchError, refresh } = useStatusQuery();
   const { isMobile } = useMediaQuery();
+  const { open: openCommandPalette } = useCommandPalette();
   const [messageApi, messageContextHolder] = message.useMessage();
   useEffect(() => {
     setMessageInstance(messageApi);
@@ -224,27 +230,39 @@ export default function IndexPage() {
                 />
               ) : (
                 <div className="ov-page">
-                  <OverviewActionBar
-                    status={status}
-                    isMobile={isMobile}
-                    accessLogEnable={accessLogEnable}
-                    panelVersion={displayVersion}
-                    latestVersion={panelUpdateInfo.latestVersion}
-                    updateAvailable={panelUpdateInfo.updateAvailable}
-                    historyRange={historyRange}
-                    onHistoryRangeChange={changeHistoryRange}
-                    onStopXray={stopXray}
-                    onRestartXray={restartXray}
-                    onOpenLogs={() => setLogsOpen(true)}
-                    onOpenXrayLogs={() => setXrayLogsOpen(true)}
-                    onOpenAmneziaWGLogs={() => setAmneziawgLogsOpen(true)}
-                    onOpenConfig={openConfig}
-                    onOpenBackup={() => setBackupOpen(true)}
-                    onOpenSystemHistory={() => setSysHistoryOpen(true)}
-                    onOpenXrayMetrics={() => setXrayMetricsOpen(true)}
-                    onOpenPanelUpdate={() => setPanelUpdateOpen(true)}
-                    onOpenVersionSwitch={() => setVersionOpen(true)}
-                  />
+                  <div className="sn-home-head">
+                    <div className="sn-home-brand">
+                      <span className="sn-logo sn-home-logo" aria-hidden="true">SN</span>
+                      <span className="brand-copy">
+                        <span className="sn-home-name">SERVIC-<span className="brand-net">NET</span></span>
+                        <span className="brand-sub">Admin Dashboard</span>
+                      </span>
+                    </div>
+                    <div className="sn-home-tools">
+                      <button type="button" className="sn-bell" aria-label={t('pages.index.logs')} onClick={() => setLogsOpen(true)}>
+                        <BellOutlined aria-hidden />
+                        <span className="sn-bell-dot" />
+                      </button>
+                      <span className="sn-avatar" aria-hidden="true">A<span className="sn-avatar-dot" /></span>
+                    </div>
+                  </div>
+                  <div className="sn-greet-row">
+                    <div>
+                      <h1 className="sn-greet">{new Date().getHours() < 12 ? 'Buenos días' : new Date().getHours() < 19 ? 'Buenas tardes' : 'Buenas noches'}, <span>Admin</span></h1>
+                      <p className="sn-greet-sub">Esto es lo que está pasando hoy.</p>
+                    </div>
+                    <span className="sn-date-pill"><CalendarOutlined aria-hidden /> {new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date())}</span>
+                  </div>
+                  <div className="sn-search-row">
+                    <button type="button" className="sn-search" onClick={openCommandPalette}>
+                      <SearchOutlined aria-hidden />
+                      <span>Buscar servicios, clientes…</span>
+                    </button>
+                    <button type="button" className="sn-filter" aria-label={t('pages.index.systemHistoryTitle')} onClick={() => setSysHistoryOpen(true)}>
+                      <SlidersOutlined aria-hidden />
+                    </button>
+                  </div>
+
 
                   
                   {health && (
@@ -337,6 +355,29 @@ export default function IndexPage() {
                     />
                   </div>
 
+                  <div className="sn-section-head"><h2>Acciones rápidas</h2></div>
+                  <OverviewActionBar
+                    status={status}
+                    isMobile={isMobile}
+                    accessLogEnable={accessLogEnable}
+                    panelVersion={displayVersion}
+                    latestVersion={panelUpdateInfo.latestVersion}
+                    updateAvailable={panelUpdateInfo.updateAvailable}
+                    historyRange={historyRange}
+                    onHistoryRangeChange={changeHistoryRange}
+                    onStopXray={stopXray}
+                    onRestartXray={restartXray}
+                    onOpenLogs={() => setLogsOpen(true)}
+                    onOpenXrayLogs={() => setXrayLogsOpen(true)}
+                    onOpenAmneziaWGLogs={() => setAmneziawgLogsOpen(true)}
+                    onOpenConfig={openConfig}
+                    onOpenBackup={() => setBackupOpen(true)}
+                    onOpenSystemHistory={() => setSysHistoryOpen(true)}
+                    onOpenXrayMetrics={() => setXrayMetricsOpen(true)}
+                    onOpenPanelUpdate={() => setPanelUpdateOpen(true)}
+                    onOpenVersionSwitch={() => setVersionOpen(true)}
+                  />
+
                   <div className="ov-mid">
                     <ThroughputCard
                       status={status}
@@ -354,6 +395,7 @@ export default function IndexPage() {
                     />
                   </div>
 
+                  <div className="sn-section-head"><h2>Sistema</h2></div>
                   <SystemStrip
                     status={status}
                     showIp={showIp}

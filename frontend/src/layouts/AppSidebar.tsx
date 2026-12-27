@@ -414,7 +414,7 @@ export default function AppSidebar({ confirmLeave }: AppSidebarProps = {}) {
         <div className="sider-brand">
           <div className="brand-block">
             <span className="sn-logo" aria-hidden="true">SN</span>
-            {!railCollapsed && <span className="brand-text">SERVIC-NET</span>}
+            {!railCollapsed && (<span className="brand-copy"><span className="brand-text">SERVIC-<span className="brand-net">NET</span></span><span className="brand-sub">Admin Dashboard</span></span>)}
           </div>
           {!railCollapsed && (
             <div className="brand-actions">
@@ -509,7 +509,7 @@ export default function AppSidebar({ confirmLeave }: AppSidebarProps = {}) {
         <div className="drawer-header">
           <div className="brand-block">
             <span className="sn-logo" aria-hidden="true">SN</span>
-            <span className="drawer-brand">SERVIC-NET</span>
+            <span className="brand-copy"><span className="drawer-brand">SERVIC-<span className="brand-net">NET</span></span><span className="brand-sub">Admin Dashboard</span></span>
           </div>
           <div className="drawer-header-actions">
             <DocsButton ariaLabel={t('menu.docs') || 'Documentation'} />
@@ -582,20 +582,38 @@ export default function AppSidebar({ confirmLeave }: AppSidebarProps = {}) {
       </Drawer>
 
       {!drawerOpen && (
-        <button
-          ref={drawerTriggerRef}
-          className="drawer-handle"
-          type="button"
-          aria-label={t('menu.openMenu')}
-          aria-haspopup="dialog"
-          onClick={() => {
-            restoreDrawerFocus.current = false;
-            setDrawerOpen(true);
-          }}
-        >
-          <MenuOutlined aria-hidden />
-          <span>SERVIC-NET</span>
-        </button>
+        <nav className="sn-bottom-nav" aria-label={t('commandPalette.navigation')}>
+          {navItems.slice(0, 4).map((tab) => {
+            const Icon = tab.icon;
+            const active = pathname === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                className={`sn-bottom-item${active ? ' active' : ''}`}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => openLink(tab.key)}
+              >
+                <Icon aria-hidden />
+                <span>{tab.title}</span>
+              </button>
+            );
+          })}
+          <button
+            ref={drawerTriggerRef}
+            className="drawer-handle sn-bottom-item"
+            type="button"
+            aria-label={t('menu.openMenu')}
+            aria-haspopup="dialog"
+            onClick={() => {
+              restoreDrawerFocus.current = false;
+              setDrawerOpen(true);
+            }}
+          >
+            <MenuOutlined aria-hidden />
+            <span>Más</span>
+          </button>
+        </nav>
       )}
     </div>
   );
