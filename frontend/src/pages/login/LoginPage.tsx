@@ -169,19 +169,18 @@ export default function LoginPage() {
             ) : (
               <div className="sn-login-shell">
                 <div className="sn-login-hero">
-                  <div className="sn-login-logo" aria-hidden="true">SN</div>
+                  <div className="sn-login-logo" aria-hidden="true">S</div>
                   <div className="brand">
-                    <span className="brand-name">SERVIC<span className="brand-dash">-</span>NET</span>
-                    <span className="sn-tagline">Servicios · Red · Soporte</span>
+                    <span className="brand-name">SERVIC<span className="brand-dash">-</span><span className="brand-net">NET</span></span>
+                    <span className="sn-tagline">Conecta <i className="dot dot-red" /> Servicio <i className="dot dot-blue" /> Soporte</span>
                   </div>
-                  <p className="sn-hero-sub">Tus servicios, una red segura.</p>
+                  <p className="sn-hero-sub">Tu red de servicios de confianza, en cualquier momento y lugar.</p>
                 </div>
               <div className="login-card">
-                <div className="sn-welcome-pill">Bienvenido de nuevo</div>
                 <h2 className="welcome">
-                  <b>{t('pages.login.title')}</b>
+                  <b>Bienvenido de nuevo</b>
                 </h2>
-                <p className="sn-login-sub">Ingresa tus datos para continuar a SERVIC-NET.</p>
+                <p className="sn-login-sub">Inicia sesión para continuar a tu cuenta.</p>
 
                 <FormProvider {...methods}>
                   <Form
@@ -244,6 +243,11 @@ export default function LoginPage() {
                     </Form.Item>
                   </Form>
                 </FormProvider>
+                <div className="sn-login-badges" aria-hidden="true">
+                  <span className="badge-blue">Acceso seguro</span>
+                  <span className="badge-purple">Rápido y confiable</span>
+                  <span className="badge-red">Soporte 24/7</span>
+                </div>
                 <div className="sn-footer">SERVIC-NET · YCRNET</div>
               </div>
               </div>

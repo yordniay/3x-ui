@@ -365,3 +365,73 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:5px;z-index:2
 .login-card .sn-footer{text-align:center;color:#8a99b3;font-size:12px;margin-top:18px;letter-spacing:.14em}
 .login-toolbar-btn{background:rgba(255,255,255,.16)!important;border:1px solid rgba(255,255,255,.45)!important;color:#fff!important;backdrop-filter:blur(8px)}
 @media(max-width:480px){.sn-login-hero .brand-name{font-size:31px!important}.login-card{padding:26px 20px 20px!important;border-radius:24px!important}}
+
+/* login neon negro rojo/azul */
+.login-app{min-height:100vh;background:#000!important;position:relative;overflow-x:hidden}
+.login-app::before{display:block!important;content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(560px 380px at 108% 18%,rgba(0,90,255,.34),transparent 62%),
+    radial-gradient(560px 420px at -12% 72%,rgba(255,0,40,.32),transparent 62%),
+    radial-gradient(420px 300px at 50% -8%,rgba(120,0,255,.20),transparent 65%),
+    linear-gradient(180deg,#010208 0%,#000 55%,#05010a 100%)}
+.login-app::after{display:block!important;content:"";position:fixed;inset:-22% -30%;pointer-events:none;z-index:0;opacity:.85;
+  background:
+    radial-gradient(closest-side,transparent 78%,rgba(0,140,255,.55) 79%,transparent 81%) 118% 6%/62% 46% no-repeat,
+    radial-gradient(closest-side,transparent 78%,rgba(255,0,45,.55) 79%,transparent 81%) -18% 88%/64% 48% no-repeat}
+.login-content{position:relative;z-index:1;background:transparent!important}
+.login-wrapper{align-items:flex-start!important;justify-content:center!important;padding:34px 18px 44px!important}
+.sn-login-shell{width:100%;max-width:440px;margin:0 auto;display:flex;flex-direction:column;align-items:center}
+.sn-login-hero{text-align:center;color:#fff;padding:8px 8px 26px;width:100%}
+.sn-login-hero .sn-login-logo{width:auto;height:auto;margin:0 auto 4px;border:0;background:transparent!important;box-shadow:none;
+  font-size:104px;line-height:.95;font-weight:900;font-style:italic;letter-spacing:-.06em;
+  background:linear-gradient(115deg,#ff0028 8%,#ff5a3c 34%,#b400ff 58%,#008cff 88%)!important;
+  -webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;
+  filter:drop-shadow(0 0 16px rgba(255,0,45,.75)) drop-shadow(0 0 26px rgba(0,120,255,.55))}
+.sn-login-hero .brand{display:flex;flex-direction:column;align-items:center;gap:9px}
+.sn-login-hero .brand-name{font-size:41px!important;font-weight:900!important;font-style:italic;letter-spacing:.5px;color:#fff!important;line-height:1;
+  text-shadow:0 0 18px rgba(255,255,255,.28),-14px 2px 24px rgba(255,0,45,.55),14px 2px 24px rgba(0,120,255,.6)}
+.sn-login-hero .brand-dash{color:#fff}
+.sn-login-hero .brand-net{background:linear-gradient(90deg,#37b6ff,#0057ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sn-login-hero .sn-tagline{color:#e8ecf5;letter-spacing:.30em;font-size:11.5px;font-weight:600;text-transform:uppercase;margin:0}
+.sn-login-hero .sn-tagline .dot{display:inline-block;width:5px;height:5px;border-radius:50%;vertical-align:2px;margin:0 2px}
+.sn-login-hero .dot-red{background:#ff3350;box-shadow:0 0 8px #ff0028}
+.sn-login-hero .dot-blue{background:#37b6ff;box-shadow:0 0 8px #008cff}
+.sn-hero-sub{margin:2px 0 0;color:#b9c0cf;font-size:14.5px}
+.login-card{width:100%;max-width:440px!important;background:transparent!important;color:#fff!important;border:0!important;
+  border-radius:0!important;padding:0!important;box-shadow:none!important}
+.login-card::before{display:none!important}
+.login-card .welcome{text-align:center;font-size:32px!important;font-weight:800;color:#fff!important;margin:0 0 8px!important;letter-spacing:-.01em}
+.sn-login-sub{text-align:center;color:#aeb6c6;font-size:15px;margin:0 0 28px}
+.login-form .ant-form-item-label{display:none!important}
+.login-form .ant-form-item{margin-bottom:18px!important}
+.login-form .ant-input-affix-wrapper{min-height:64px;border-radius:16px!important;background:rgba(2,4,14,.88)!important;
+  border:1.5px solid transparent!important;padding:0 16px!important;
+  background:linear-gradient(rgba(2,4,14,.94),rgba(2,4,14,.94)) padding-box,linear-gradient(90deg,#008cff,#7a00ff,#ff0028) border-box!important;
+  box-shadow:0 0 18px rgba(0,120,255,.28),0 0 18px rgba(255,0,45,.22),inset 0 0 18px rgba(0,60,180,.16)!important}
+.login-form .ant-form-item:nth-child(2) .ant-input-affix-wrapper{
+  background:linear-gradient(rgba(10,2,8,.94),rgba(10,2,8,.94)) padding-box,linear-gradient(90deg,#ff0028,#ff3350,#7a00ff) border-box!important;
+  box-shadow:0 0 20px rgba(255,0,45,.34),inset 0 0 18px rgba(180,0,40,.16)!important}
+.login-form .ant-input-affix-wrapper:focus-within{box-shadow:0 0 26px rgba(0,140,255,.5),0 0 26px rgba(255,0,45,.4)!important}
+.login-form .ant-input{background:transparent!important;border:0!important;color:#fff!important;box-shadow:none!important;font-size:16.5px}
+.login-form .ant-input::placeholder{color:#98a2b5!important}
+.login-form .ant-input-prefix{width:44px;height:44px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;
+  margin-right:13px!important;font-size:20px;background:rgba(0,90,255,.10)!important;border:1.5px solid rgba(0,140,255,.75)!important;
+  color:#37b6ff!important;box-shadow:0 0 14px rgba(0,120,255,.45)}
+.login-form .ant-form-item:nth-child(2) .ant-input-prefix{background:rgba(255,0,45,.10)!important;
+  border-color:rgba(255,45,80,.8)!important;color:#ff5a72!important;box-shadow:0 0 14px rgba(255,0,45,.45)}
+.login-form .ant-input-suffix{color:#cfd6e4;font-size:18px}
+.login-form .submit-row{margin-top:26px!important}
+.login-form .ant-btn-primary{height:64px;border-radius:16px!important;font-size:18px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+  border:1.5px solid rgba(255,255,255,.22)!important;color:#fff!important;
+  background:linear-gradient(90deg,#ff0028 0%,#e4006e 34%,#6a00ff 66%,#0057ff 100%)!important;
+  box-shadow:0 0 26px rgba(255,0,45,.5),0 0 30px rgba(0,90,255,.45)!important}
+.login-form .ant-btn-primary:hover{filter:brightness(1.12)}
+.sn-login-badges{display:flex;justify-content:space-between;gap:8px;margin-top:34px;padding-top:18px;
+  border-top:1px solid rgba(255,255,255,.10);font-size:11.5px;font-weight:600;color:#c9d1e0;text-align:center}
+.sn-login-badges span{flex:1}
+.sn-login-badges .badge-blue{color:#7cc4ff}.sn-login-badges .badge-purple{color:#c4a6ff}.sn-login-badges .badge-red{color:#ff8a9a}
+.login-card .sn-footer{text-align:center;color:#6f7890;font-size:11.5px;margin-top:16px;letter-spacing:.16em}
+.login-toolbar-btn{background:rgba(2,6,20,.82)!important;border:1px solid rgba(0,140,255,.45)!important;color:#fff!important;
+  box-shadow:0 0 14px rgba(0,120,255,.3)}
+@media(max-width:420px){.sn-login-hero .brand-name{font-size:34px!important}.sn-login-hero .sn-login-logo{font-size:88px}
+  .login-card .welcome{font-size:28px!important}.sn-login-badges{font-size:10.5px}}
