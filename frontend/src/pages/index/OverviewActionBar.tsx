@@ -1,24 +1,19 @@
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Modal, Tag, Tooltip } from 'antd';
+import { Button, Tag, Tooltip } from 'antd';
 import {
-  ApiOutlined,
-  ArrowUpOutlined,
-  AreaChartOutlined,
   BarsOutlined,
   CloudDownloadOutlined,
   CloudServerOutlined,
   ControlOutlined,
-  FileTextOutlined,
   PlayCircleOutlined,
-  PoweroffOutlined,
   ReloadOutlined,
 } from '@ant-design/icons';
 
 import { activateOnKey } from '@/utils/a11y';
 import type { Status } from '@/models/status';
-import OverviewRangeSelect, { type OverviewRange } from './OverviewRangeSelect';
+import type { OverviewRange } from './OverviewRangeSelect';
 
 interface OverviewActionBarProps {
   status: Status;
@@ -62,24 +57,15 @@ const XRAY_STATE_KEYS: Record<string, string> = {
 export default function OverviewActionBar({
   status,
   isMobile,
-  accessLogEnable,
   updateAvailable,
-  historyRange,
-  onHistoryRangeChange,
-  onStopXray,
   onRestartXray,
   onOpenLogs,
-  onOpenXrayLogs,
-  onOpenAmneziaWGLogs,
   onOpenConfig,
   onOpenBackup,
-  onOpenSystemHistory,
-  onOpenXrayMetrics,
   onOpenPanelUpdate,
   onOpenVersionSwitch,
 }: OverviewActionBarProps) {
   const { t } = useTranslation();
-  const [modal, modalContextHolder] = Modal.useModal();
   const stateText = t(XRAY_STATE_KEYS[status.xray.state] ?? 'pages.index.xrayStatusUnknown');
   const hasVersion = !!status.xray.version && status.xray.version !== 'Unknown';
   const size = isMobile ? ('small' as const) : ('middle' as const);
@@ -95,51 +81,11 @@ export default function OverviewActionBar({
         primary: true,
       },
       {
-        key: 'stop',
-        icon: <PoweroffOutlined aria-hidden />,
-        text: t('pages.index.stopXray'),
-        danger: true,
-        disabled: isStopped,
-        hint: isStopped ? t('pages.index.stopXrayDisabledHint') : undefined,
-        onClick: () =>
-          modal.confirm({
-            title: t('pages.index.stopXrayConfirmTitle'),
-            content: t('pages.index.stopXrayConfirmContent'),
-            okText: t('pages.index.stopXrayConfirmOk'),
-            okType: 'danger',
-            cancelText: t('cancel'),
-            focusable: { autoFocusButton: 'cancel' },
-            onOk: onStopXray,
-          }),
-      },
-    ],
-    [
-      {
         key: 'logs',
         icon: <BarsOutlined aria-hidden />,
         text: t('pages.index.logs'),
         onClick: onOpenLogs,
       },
-      ...(accessLogEnable
-        ? [
-            {
-              key: 'accessLogs',
-              icon: <FileTextOutlined aria-hidden />,
-              text: t('pages.index.accessLogs'),
-              onClick: onOpenXrayLogs,
-            },
-          ]
-        : []),
-      ...(status.amneziawg.configured
-        ? [
-            {
-              key: 'amneziawgLogs',
-              icon: <ApiOutlined aria-hidden />,
-              text: t('pages.index.amneziawgLogs'),
-              onClick: onOpenAmneziaWGLogs,
-            },
-          ]
-        : []),
       {
         key: 'config',
         icon: <ControlOutlined aria-hidden />,
@@ -151,14 +97,6 @@ export default function OverviewActionBar({
         icon: <CloudServerOutlined aria-hidden />,
         text: t('pages.index.backupTitle'),
         onClick: onOpenBackup,
-      },
-    ],
-    [
-      {
-        key: 'history',
-        icon: <AreaChartOutlined aria-hidden />,
-        text: t('pages.index.systemHistoryTitle'),
-        onClick: onOpenSystemHistory,
       },
     ],
   ];
@@ -179,7 +117,6 @@ export default function OverviewActionBar({
 
   return (
     <div className="ov-bar">
-      {modalContextHolder}
       {status.xray.errorMsg ? (
         <Tooltip title={<span className="ov-error-detail">{status.xray.errorMsg}</span>}>
           {statePill}
@@ -231,18 +168,6 @@ export default function OverviewActionBar({
             ))}
           </Fragment>
         ))}
-        <div className="ov-bar-range">
-          <Button
-            type="text"
-            size={size}
-            icon={<ArrowUpOutlined aria-hidden />}
-            aria-label={t('pages.index.xrayMetricsTitle')}
-            onClick={onOpenXrayMetrics}
-          >
-            {isMobile ? undefined : t('pages.index.xrayMetricsTitle')}
-          </Button>
-          <OverviewRangeSelect value={historyRange} onChange={onHistoryRangeChange} />
-        </div>
       </div>
     </div>
   );
