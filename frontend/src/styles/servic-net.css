@@ -534,3 +534,15 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:5px;z-index:2
   .sn-bottom-nav .drawer-handle.sn-bottom-item{background:transparent!important;border:0!important;border-radius:14px!important;box-shadow:none!important;color:#c3d4f2!important;font-size:11px!important;font-weight:600!important;width:auto!important;height:auto!important;flex:1 1 0!important}
   .sn-bottom-nav .drawer-handle.sn-bottom-item .anticon{font-size:21px!important}
 }
+
+/* Clientes: punto de estado claro, en línea verde y desconectado rojo visible */
+.clients-page .online-dot{width:9px!important;height:9px!important;background:#2ee66b!important;box-shadow:0 0 0 3px rgba(46,230,107,.18),0 0 10px rgba(46,230,107,.85)!important}
+.clients-page .client-card .card-head .ant-badge-status-dot{width:9px!important;height:9px!important;min-width:9px!important}
+/* Activo pero no en línea: antes salía verde fijo, ahora rojo */
+.clients-page .client-card .card-head .ant-badge-status-success .ant-badge-status-dot{background:#ff2e3f!important;box-shadow:0 0 0 3px rgba(255,46,63,.18),0 0 10px rgba(255,46,63,.8)!important}
+.clients-page .client-card .card-head .ant-badge-status-error .ant-badge-status-dot{background:#ff2e3f!important;box-shadow:0 0 0 3px rgba(255,46,63,.18),0 0 10px rgba(255,46,63,.8)!important}
+.clients-page .client-card .card-head .ant-badge-status-warning .ant-badge-status-dot{background:#ff9f1a!important;box-shadow:0 0 0 3px rgba(255,159,26,.18),0 0 10px rgba(255,159,26,.75)!important}
+.clients-page .client-card .card-head .ant-badge-status-default .ant-badge-status-dot{background:#8fa3bf!important;box-shadow:0 0 0 3px rgba(143,163,191,.16)!important}
+/* Escritorio: etiqueta Desconectado con punto rojo */
+.clients-page .client-inline-tag:not(.ant-tag-green):not(.ant-tag-red):not(.ant-tag-orange){display:inline-flex!important;align-items:center;gap:6px}
+.clients-page .client-inline-tag:not(.ant-tag-green):not(.ant-tag-red):not(.ant-tag-orange)::before{content:"";width:8px;height:8px;flex:none;border-radius:50%;background:#ff2e3f;box-shadow:0 0 0 3px rgba(255,46,63,.16),0 0 8px rgba(255,46,63,.75)}
