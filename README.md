@@ -9,7 +9,7 @@
 <p align="center"><strong>Conecta · Servicio · Soporte</strong></p>
 
 <p align="center">
-  <a href="https://github.com/yordniay/3x-ui/releases"><img src="https://img.shields.io/github/v/release/yordniay/3x-ui?include_prereleases&label=release" alt="Release"></a>
+  <a href="https://github.com/yordniay/3x-ui/releases"><img src="https://img.shields.io/badge/release-dev--latest-CE1126?logo=github&logoColor=white" alt="Release"></a>
   <a href="https://github.com/yordniay/3x-ui/actions"><img src="https://github.com/yordniay/3x-ui/actions/workflows/release.yml/badge.svg" alt="Build"></a>
   <a href="#"><img src="https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white" alt="GO Version"></a>
   <a href="https://github.com/yordniay/3x-ui/releases/latest"><img src="https://img.shields.io/github/downloads/yordniay/3x-ui/total.svg" alt="Downloads"></a>
