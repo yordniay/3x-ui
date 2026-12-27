@@ -474,3 +474,20 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:5px;z-index:2
 .ant-menu-item-selected,.sider-nav .ant-menu-item-selected,.sider-utility .ant-menu-item-selected,.drawer-menu .ant-menu-item-selected,
 .ant-menu-item-selected .ant-menu-title-content,.ant-menu-item-selected a,.ant-menu-item-selected span,.ant-menu-item-selected .anticon{
   color:#ffffff!important;opacity:1!important;font-weight:800!important;text-shadow:0 1px 3px rgba(0,0,0,.55)!important}
+
+/* Entradas móvil: totales ordenados y buscador ancho sin caja interna */
+@media(max-width:768px){
+  .inbounds-page .summary-card .ant-card-body{padding:16px!important}
+  .inbounds-page .summary-card .ant-row{display:grid!important;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px 12px;margin:0!important}
+  .inbounds-page .summary-card .ant-col{width:auto!important;max-width:none!important;flex:none!important;padding:0!important;min-width:0}
+  .inbounds-page .summary-card .ant-col:nth-child(3){grid-column:1/-1}
+  .inbounds-page .summary-card .ant-statistic-title{font-size:12.5px!important;line-height:1.25;margin-bottom:6px!important;white-space:normal}
+  .inbounds-page .summary-card .ant-statistic-content{font-size:clamp(17px,5.2vw,22px)!important;line-height:1.2;white-space:nowrap}
+  .inbounds-page .summary-card .ant-statistic-content-value{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+  .inbounds-page .summary-card .ant-statistic-content-prefix{margin-inline-end:2px!important}
+  .inbounds-page .card-toolbar{display:flex!important;align-items:center;gap:10px;flex-wrap:nowrap;width:100%}
+  .inbounds-page .card-toolbar>.ant-btn{flex:0 0 auto}
+  .inbounds-page .card-toolbar .ant-input-affix-wrapper{flex:1 1 auto!important;width:auto!important;max-width:none!important;min-width:0!important;height:48px;align-items:center;padding:0 14px!important}
+  .inbounds-page .card-toolbar .ant-input-affix-wrapper .ant-input{background:transparent!important;border:0!important;box-shadow:none!important;min-height:0!important;height:auto!important;padding:0!important;font-size:16px}
+  .inbounds-page .card-toolbar .ant-input-prefix{align-self:center;margin-inline-end:8px}
+}
