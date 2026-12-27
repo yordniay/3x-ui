@@ -215,3 +215,13 @@ body.dark .ant-drawer-content,body.dark .ant-drawer-body,.ant-drawer-content,.an
 @media(max-width:420px){.sn-greet{font-size:25px}.sn-date-pill{display:none}.ov-tile-number{font-size:29px!important}}
 
 .ov-bar-range{display:flex!important;flex-direction:column;gap:8px;flex:0 0 92px}.ov-bar-range .ant-select{width:92px!important}
+
+/* Clientes móvil: sin franja fija superior que tape la tarjeta resumen */
+@media(max-width:768px){
+  .clients-page .content-area{padding-top:16px!important}
+  .clients-page .content-area::before{display:none!important;content:none!important}
+  .clients-page .filter-bar.mobile{top:8px!important}
+  .clients-page .summary-card{padding:14px!important}
+  .clients-page .summary-stat{margin:0!important;padding:10px 12px!important;height:100%}
+  .clients-page .summary-card .ant-statistic-title{white-space:normal!important}
+}
