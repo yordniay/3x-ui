@@ -1,24 +1,25 @@
 [English](/README.md) | [فارسی](/README.fa_IR.md) | [العربية](/README.ar_EG.md) | [中文](/README.zh_CN.md) | [Español](/README.es_ES.md) | [Русский](/README.ru_RU.md) | [Türkçe](/README.tr_TR.md)
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./media/3x-ui-dark.png">
-    <img alt="3x-ui" src="./media/3x-ui-light.png">
-  </picture>
+  <img alt="SERVIC-NET" src="./frontend/public/icons/servic-net.svg" width="220">
 </p>
 
+<h1 align="center">SERVIC-NET</h1>
+
+<p align="center"><strong>Conecta · Servicio · Soporte</strong></p>
+
 <p align="center">
-  <a href="https://github.com/yordniay/3x-ui/releases"><img src="https://img.shields.io/github/v/release/yordniay/3x-ui" alt="Release"></a>
-  <a href="https://github.com/yordniay/3x-ui/actions"><img src="https://img.shields.io/github/actions/workflow/status/yordniay/3x-ui/release.yml.svg" alt="Build"></a>
-  <a href="#"><img src="https://img.shields.io/github/go-mod/go-version/yordniay/3x-ui.svg" alt="GO Version"></a>
+  <a href="https://github.com/yordniay/3x-ui/releases"><img src="https://img.shields.io/github/v/release/yordniay/3x-ui?include_prereleases&label=release" alt="Release"></a>
+  <a href="https://github.com/yordniay/3x-ui/actions"><img src="https://github.com/yordniay/3x-ui/actions/workflows/release.yml/badge.svg" alt="Build"></a>
+  <a href="#"><img src="https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white" alt="GO Version"></a>
   <a href="https://github.com/yordniay/3x-ui/releases/latest"><img src="https://img.shields.io/github/downloads/yordniay/3x-ui/total.svg" alt="Downloads"></a>
   <a href="https://www.gnu.org/licenses/gpl-3.0.en.html"><img src="https://img.shields.io/badge/license-GPL%20V3-blue.svg?longCache=true" alt="License"></a>
   <a href="https://pkg.go.dev/github.com/mhsanaei/3x-ui/v3"><img src="https://pkg.go.dev/badge/github.com/mhsanaei/3x-ui/v3.svg" alt="Go Reference"></a>
 </p>
 
-**3X-UI** is an advanced, open-source web control panel for managing [Xray-core](https://github.com/XTLS/Xray-core) servers. It provides a clean, multi-language interface for deploying, configuring, and monitoring a wide range of proxy and VPN protocols — from a single VPS to multi-node deployments.
+**SERVIC-NET** is an advanced, open-source web control panel for managing [Xray-core](https://github.com/XTLS/Xray-core) servers. It provides a clean, multi-language interface for deploying, configuring, and monitoring a wide range of proxy and VPN protocols — from a single VPS to multi-node deployments.
 
-Built as an enhanced fork of the original X-UI project, 3X-UI adds broader protocol support, improved stability, per-client traffic accounting, and many quality-of-life features.
+Built as an enhanced fork of the original X-UI project, SERVIC-NET adds broader protocol support, improved stability, per-client traffic accounting, and many quality-of-life features.
 
 > [!IMPORTANT]
 > This project is intended for personal use only. Please do not use it for illegal purposes or in a production environment.
@@ -38,7 +39,7 @@ Built as an enhanced fork of the original X-UI project, 3X-UI adds broader proto
 - **Built-in subscription server** — raw, JSON, and Clash output, auto-selected from the client's User-Agent, plus [custom page templates](docs/custom-subscription-templates.md).
 - **Telegram and Discord bots** for remote monitoring and management.
 - **RESTful API** with scoped, optionally expiring tokens and an in-panel API reference.
-- **Installable panel (PWA)** — pin 3X-UI to a desktop or phone home screen.
+- **Installable panel (PWA)** — pin SERVIC-NET to a desktop or phone home screen.
 - **Flexible storage** — SQLite (default) or PostgreSQL.
 - **14 UI languages** with dark and light themes.
 - **Fail2ban integration** for enforcing per-client IP limits.
@@ -110,7 +111,7 @@ zero prompts, generating random credentials and writing them to
 
 ## Database Options
 
-3X-UI supports two backends, chosen during the install:
+SERVIC-NET supports two backends, chosen during the install:
 
 - **SQLite** (default) — a single file at `/etc/x-ui/x-ui.db`. Zero setup, ideal for small and medium deployments.
 - **PostgreSQL** — recommended for high client counts or multi-node setups. The installer can install PostgreSQL locally for you, or accept a DSN to an existing server.

@@ -1,24 +1,25 @@
 [English](/README.md) | [فارسی](/README.fa_IR.md) | [العربية](/README.ar_EG.md) | [中文](/README.zh_CN.md) | [Español](/README.es_ES.md) | [Русский](/README.ru_RU.md) | [Türkçe](/README.tr_TR.md)
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./media/3x-ui-dark.png">
-    <img alt="3x-ui" src="./media/3x-ui-light.png">
-  </picture>
+  <img alt="SERVIC-NET" src="./frontend/public/icons/servic-net.svg" width="220">
 </p>
 
+<h1 align="center">SERVIC-NET</h1>
+
+<p align="center"><strong>Conecta · Servicio · Soporte</strong></p>
+
 <p align="center">
-  <a href="https://github.com/yordniay/3x-ui/releases"><img src="https://img.shields.io/github/v/release/yordniay/3x-ui" alt="Release"></a>
-  <a href="https://github.com/yordniay/3x-ui/actions"><img src="https://img.shields.io/github/actions/workflow/status/yordniay/3x-ui/release.yml.svg" alt="Build"></a>
-  <a href="#"><img src="https://img.shields.io/github/go-mod/go-version/yordniay/3x-ui.svg" alt="GO Version"></a>
+  <a href="https://github.com/yordniay/3x-ui/releases"><img src="https://img.shields.io/github/v/release/yordniay/3x-ui?include_prereleases&label=release" alt="Release"></a>
+  <a href="https://github.com/yordniay/3x-ui/actions"><img src="https://github.com/yordniay/3x-ui/actions/workflows/release.yml/badge.svg" alt="Build"></a>
+  <a href="#"><img src="https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white" alt="GO Version"></a>
   <a href="https://github.com/yordniay/3x-ui/releases/latest"><img src="https://img.shields.io/github/downloads/yordniay/3x-ui/total.svg" alt="Downloads"></a>
   <a href="https://www.gnu.org/licenses/gpl-3.0.en.html"><img src="https://img.shields.io/badge/license-GPL%20V3-blue.svg?longCache=true" alt="License"></a>
   <a href="https://pkg.go.dev/github.com/mhsanaei/3x-ui/v3"><img src="https://pkg.go.dev/badge/github.com/mhsanaei/3x-ui/v3.svg" alt="Go Reference"></a>
 </p>
 
-**3X-UI** 是一个先进的开源 Web 控制面板，用于管理 [Xray-core](https://github.com/XTLS/Xray-core) 服务器。它提供简洁、多语言的界面，用于部署、配置和监控各种代理与 VPN 协议——从单台 VPS 到多节点部署。
+**SERVIC-NET** 是一个先进的开源 Web 控制面板，用于管理 [Xray-core](https://github.com/XTLS/Xray-core) 服务器。它提供简洁、多语言的界面，用于部署、配置和监控各种代理与 VPN 协议——从单台 VPS 到多节点部署。
 
-3X-UI 作为原始 X-UI 项目的增强分支（fork），增加了更广泛的协议支持、更好的稳定性、按客户端的流量统计以及许多提升使用体验的功能。
+SERVIC-NET 作为原始 X-UI 项目的增强分支（fork），增加了更广泛的协议支持、更好的稳定性、按客户端的流量统计以及许多提升使用体验的功能。
 
 > [!IMPORTANT]
 > 本项目仅供个人使用。请勿将其用于非法目的，也请勿在生产环境中使用。
@@ -38,7 +39,7 @@
 - **内置订阅服务器** — 提供 raw、JSON 和 Clash 输出，可依据客户端 User-Agent 自动选择，并支持[自定义页面模板](docs/custom-subscription-templates.md)。
 - **Telegram 和 Discord 机器人**，用于远程监控和管理。
 - **RESTful API**，支持带作用域、可设置有效期的令牌，并提供面板内置的 API 参考文档。
-- **可安装面板 (PWA)** — 将 3X-UI 固定到桌面或手机主屏幕。
+- **可安装面板 (PWA)** — 将 SERVIC-NET 固定到桌面或手机主屏幕。
 - **灵活的存储** — SQLite（默认）或 PostgreSQL。
 - **14 种界面语言**，支持深色和浅色主题。
 - **Fail2ban 集成**，用于强制执行按客户端的 IP 限制。
@@ -110,7 +111,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/yordniay/3x-ui/main/install.sh
 
 ## 数据库选项
 
-3X-UI 支持两种后端，可在安装时选择：
+SERVIC-NET 支持两种后端，可在安装时选择：
 
 - **SQLite**（默认）— 位于 `/etc/x-ui/x-ui.db` 的单个文件。无需配置，适合中小型部署。
 - **PostgreSQL** — 推荐用于大量客户端或多节点设置。安装程序可以为您在本地安装 PostgreSQL，或接受指向现有服务器的 DSN。
