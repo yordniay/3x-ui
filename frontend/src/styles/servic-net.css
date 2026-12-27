@@ -447,3 +447,14 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:5px;z-index:2
 @media(max-width:420px){.sn-login-hero .sn-login-logo{width:132px!important;height:132px!important}}
 /* fix: el logo es imagen, no texto neón; sin recorte al texto */
 .sn-logo,.sn-login-hero .sn-login-logo{-webkit-background-clip:border-box!important;background-clip:border-box!important;filter:none!important}
+
+/* login: SERVIC-NET bandera dominicana + iconos centrados */
+.sn-login-hero .brand-name{color:#ff1f3d!important;text-shadow:0 0 16px rgba(206,17,38,.85),0 2px 0 rgba(255,255,255,.18)!important}
+.sn-login-hero .brand-dash{color:#ffffff!important;text-shadow:0 0 12px rgba(255,255,255,.85)!important}
+.sn-login-hero .brand-net{background:linear-gradient(90deg,#2f7bff,#7cc4ff)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;filter:drop-shadow(0 0 12px rgba(0,87,255,.75))}
+.login-form .ant-input-affix-wrapper{align-items:center!important}
+.login-form .ant-input-prefix{align-self:center!important;margin-top:auto!important;margin-bottom:auto!important;line-height:1!important}
+.login-form .ant-input-prefix .anticon{display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:1!important}
+.login-form .ant-input-prefix svg{display:block!important;vertical-align:middle!important}
+.login-form .ant-input-suffix{align-self:center!important;display:inline-flex!important;align-items:center!important;margin-top:auto!important;margin-bottom:auto!important}
+.login-form .ant-input{align-self:center!important}
