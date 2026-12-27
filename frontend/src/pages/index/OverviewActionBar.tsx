@@ -16,7 +16,6 @@ import {
   ReloadOutlined,
 } from '@ant-design/icons';
 
-import { formatPanelVersion } from '@/lib/panel-version';
 import { activateOnKey } from '@/utils/a11y';
 import type { Status } from '@/models/status';
 import OverviewRangeSelect, { type OverviewRange } from './OverviewRangeSelect';
@@ -64,7 +63,6 @@ export default function OverviewActionBar({
   status,
   isMobile,
   accessLogEnable,
-  latestVersion,
   updateAvailable,
   historyRange,
   onHistoryRangeChange,
@@ -206,7 +204,7 @@ export default function OverviewActionBar({
           onClick={onOpenPanelUpdate}
           onKeyDown={activateOnKey(onOpenPanelUpdate)}
         >
-          {`${t('update')} ${formatPanelVersion(latestVersion)}`}
+          Actualización Disponible
         </Tag>
       ) : null}
 
