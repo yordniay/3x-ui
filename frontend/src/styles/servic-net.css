@@ -528,3 +528,9 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:5px;z-index:2
   .clients-page .filter-bar.mobile .ant-input-prefix{align-self:center;margin-inline-end:8px}
   .clients-page .filter-bar.mobile .ant-input-suffix{align-self:center}
 }
+
+/* Barra inferior móvil: Más igual que los demás, sin círculo grande */
+@media(max-width:768px){
+  .sn-bottom-nav .drawer-handle.sn-bottom-item{background:transparent!important;border:0!important;border-radius:14px!important;box-shadow:none!important;color:#c3d4f2!important;font-size:11px!important;font-weight:600!important;width:auto!important;height:auto!important;flex:1 1 0!important}
+  .sn-bottom-nav .drawer-handle.sn-bottom-item .anticon{font-size:21px!important}
+}

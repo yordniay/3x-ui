@@ -545,7 +545,7 @@ export default function AppSidebar({ confirmLeave }: AppSidebarProps = {}) {
 
       {!drawerOpen && (
         <nav className="sn-bottom-nav" aria-label={t('commandPalette.navigation')}>
-          {navItems.slice(0, 4).map((tab) => {
+          {navItems.slice(0, 3).map((tab) => {
             const Icon = tab.icon;
             const active = pathname === tab.key;
             return (
