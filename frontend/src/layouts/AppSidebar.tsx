@@ -13,7 +13,6 @@ import {
   DatabaseOutlined,
   DesktopOutlined,
   DiscordOutlined,
-  GithubOutlined,
   LogoutOutlined,
   MailOutlined,
   MenuOutlined,
@@ -42,7 +41,6 @@ import './AppSidebar.css';
 // The palette listens for Ctrl as well as Cmd, so the chip must not show a
 // Mac glyph to the Linux and Windows operators who are most of this panel's.
 const SHORTCUT_MODIFIER = /Mac|iPhone|iPad|iPod/.test(navigator.userAgent) ? '⌘' : 'Ctrl';
-const REPO_URL = 'https://github.com/yordniay/YCR-PANEL';
 const LOGOUT_KEY = '__logout__';
 const RAIL_WIDTH = 72;
 const SIDER_WIDTH = 220;
@@ -54,17 +52,9 @@ function VersionBadge({ version, collapsed }: { version: string; collapsed?: boo
   if (!version) return null;
   const label = formatPanelVersion(version);
   return (
-    <a
-      href={REPO_URL}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="sider-version"
-      aria-label={`GitHub ${label}`}
-      title={label}
-    >
-      <GithubOutlined aria-hidden />
+    <span className="sider-version" title={label}>
       {!collapsed && <span className="sider-version-text">{label}</span>}
-    </a>
+    </span>
   );
 }
 

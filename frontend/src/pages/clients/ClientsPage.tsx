@@ -1392,30 +1392,30 @@ export default function ClientsPage() {
           if (bucket === 'depleted') {
             statusBadge = (
               <Tooltip title={lastOnlineTitle}>
-                <Tag color="red" className="client-inline-tag">
+                <Tag color="red" className="client-inline-tag status-depleted">
                   {t('depleted')}
                 </Tag>
               </Tooltip>
             );
           } else if (record.enable && isOnline(record.email)) {
             statusBadge = (
-              <Tag color="green" className="dot-tag client-inline-tag">
+              <Tag color="red" className="dot-tag client-inline-tag status-online">
                 <span className="online-dot" />
                 {t('pages.clients.online')}
               </Tag>
             );
           } else if (!record.enable) {
-            statusBadge = <Tag className="client-inline-tag">{t('disabled')}</Tag>;
+            statusBadge = <Tag className="client-inline-tag status-disabled">{t('disabled')}</Tag>;
           } else if (bucket === 'expiring') {
             statusBadge = (
-              <Tag color="orange" className="client-inline-tag">
+              <Tag color="orange" className="client-inline-tag status-expiring">
                 {t('depletingSoon')}
               </Tag>
             );
           } else {
             statusBadge = (
               <Tooltip title={lastOnlineTitle}>
-                <Tag className="client-inline-tag">{t('pages.clients.offline')}</Tag>
+                <Tag className="client-inline-tag status-offline">{t('pages.clients.offline')}</Tag>
               </Tooltip>
             );
           }
