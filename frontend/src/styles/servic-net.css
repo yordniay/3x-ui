@@ -1,22 +1,22 @@
-/* SERVIC-NET estilo A rojo y negro PRO */
+/* SERVIC-NET estilo A bandera dominicana: rojo, azul y blanco */
 :root{
-  --sn-blue:#e11d2e;--sn-blue2:#ff2e3f;--sn-cyan:#ff7a59;--sn-green:#22c55e;
-  --sn-bg:#070203;--sn-panel:#120406;--sn-card:rgba(38,8,12,.72);--sn-card2:#170709;
+  --sn-blue:#CE1126;--sn-blue2:#ff3350;--sn-cyan:#4da3ff;--sn-green:#22c55e;
+  --sn-bg:#030f24;--sn-panel:#061733;--sn-card:rgba(0,45,98,.52);--sn-card2:#0a2148;
   --sn-line:rgba(225,29,46,.38);--sn-line2:rgba(255,90,90,.22);
-  --sn-text:#fff5f5;--sn-muted:#d8a7ad;--sn-faint:#a97a80;
+  --sn-text:#ffffff;--sn-muted:#c3d4f2;--sn-faint:#93aed6;
   --sn-grad:linear-gradient(145deg,#ff2233 0%,#d90429 55%,#8f0018 100%);
 }
 *{box-sizing:border-box}
 body{
   background:
-    radial-gradient(900px 520px at 85% -10%,rgba(220,20,40,.45),transparent 62%),
-    radial-gradient(700px 500px at -10% 30%,rgba(120,5,20,.35),transparent 60%),
-    linear-gradient(180deg,#120406 0%,#070203 45%,#050102 100%)!important;
+    radial-gradient(900px 520px at 85% -10%,rgba(206,17,38,.42),transparent 62%),
+    radial-gradient(700px 500px at -10% 30%,rgba(0,45,98,.55),transparent 60%),
+    linear-gradient(180deg,#061733 0%,#030f24 45%,#020a1a 100%)!important;
   background-attachment:fixed!important;color:var(--sn-text);
   font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
 ::selection{background:var(--sn-blue);color:#fff}
-::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:#5c0a12;border-radius:99px}::-webkit-scrollbar-track{background:#070203}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:#123a73;border-radius:99px}::-webkit-scrollbar-track{background:#030f24}
 :is(.index-page,.clients-page,.inbounds-page,.xray-page,.settings-page,.nodes-page,.groups-page,.hosts-page,.api-docs-page){
   --bg-page:transparent;--bg-card:var(--sn-card2);background:transparent!important;min-height:100vh}
 .content-shell,.ant-layout{background:transparent!important}
@@ -25,7 +25,7 @@ body{
 /* marca como la foto: logo azul, SERVIC blanco, -NET azul, subtítulo */
 .brand-copy{display:inline-flex;flex-direction:column;line-height:1.15;min-width:0}
 .brand-text,.drawer-brand,.sn-home-name{font-size:19px!important;font-weight:800!important;letter-spacing:.4px!important;color:#fff!important;white-space:nowrap}
-.brand-net{color:#ff2e3f}
+.brand-net{color:#ff3350}
 .brand-sub{font-size:11.5px;color:var(--sn-muted);font-weight:500;white-space:nowrap}
 .sn-logo{width:46px;height:46px;flex:0 0 46px;display:inline-flex;align-items:center;justify-content:center;border-radius:13px;
   background:linear-gradient(145deg,#ff3355,#a30016);color:#fff;font-weight:900;font-size:16px;letter-spacing:.5px;
@@ -44,14 +44,14 @@ body{
 .sider-nav,.sider-utility,.drawer-menu{background:transparent!important;padding:8px 12px}
 .sider-nav .ant-menu-item,.sider-utility .ant-menu-item,.drawer-menu .ant-menu-item,.sider-nav .ant-menu-submenu-title{
   height:48px!important;line-height:48px!important;border-radius:13px!important;margin:3px 0!important;font-weight:600;color:#f3c2c7!important}
-.sider-nav .ant-menu-item .anticon,.drawer-menu .ant-menu-item .anticon{color:#ff7a59;font-size:17px!important;margin-inline-end:11px}
+.sider-nav .ant-menu-item .anticon,.drawer-menu .ant-menu-item .anticon{color:#4da3ff;font-size:17px!important;margin-inline-end:11px}
 .sider-nav .ant-menu-item-selected,.sider-utility .ant-menu-item-selected,.drawer-menu .ant-menu-item-selected{
   background:var(--sn-grad)!important;color:#fff!important;box-shadow:0 8px 20px rgba(225,29,46,.4)}
 .sider-nav .ant-menu-item-selected .anticon,.drawer-menu .ant-menu-item-selected .anticon{color:#fff}
 .sider-utility,.drawer-utility{border-top:1px solid var(--sn-line2)!important}
 .sider-version{color:var(--sn-muted)!important}
 body.dark .ant-drawer-content,body.dark .ant-drawer-body,.ant-drawer-content,.ant-drawer-body{
-  background:linear-gradient(180deg,#2a050a,#070203)!important}
+  background:linear-gradient(180deg,#2a050a,#030f24)!important}
 .drawer-header{padding:18px!important;border-bottom:1px solid var(--sn-line2)!important}
 
 /* barra inferior flotante de la foto (móvil) */
@@ -65,8 +65,8 @@ body.dark .ant-drawer-content,body.dark .ant-drawer-body,.ant-drawer-content,.an
   .sn-bottom-item{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
     background:transparent;border:0;color:#c98a91;font-size:11px;font-weight:600;cursor:pointer;border-radius:14px;position:relative;padding:0}
   .sn-bottom-item .anticon{font-size:21px}
-  .sn-bottom-item.active{color:#ff2e3f}
-  .sn-bottom-item.active::after{content:"";position:absolute;bottom:1px;width:5px;height:5px;border-radius:50%;background:#ff2e3f}
+  .sn-bottom-item.active{color:#ff3350}
+  .sn-bottom-item.active::after{content:"";position:absolute;bottom:1px;width:5px;height:5px;border-radius:50%;background:#ff3350}
   .drawer-handle{position:static!important;width:auto!important;height:auto!important;box-shadow:none!important}
 }
 
@@ -78,19 +78,19 @@ body.dark .ant-drawer-content,body.dark .ant-drawer-body,.ant-drawer-content,.an
 .sn-bell{width:46px;height:46px;border-radius:14px;border:1px solid var(--sn-line);background:rgba(38,8,12,.8);
   color:#ffe1e4;font-size:19px;cursor:pointer;position:relative;display:inline-flex;align-items:center;justify-content:center}
 .sn-bell-dot{position:absolute;top:9px;right:10px;width:8px;height:8px;border-radius:50%;background:#ef4444}
-.sn-avatar{width:50px;height:50px;border-radius:50%;background:linear-gradient(145deg,#ff2e3f,#a30016);
+.sn-avatar{width:50px;height:50px;border-radius:50%;background:linear-gradient(145deg,#ff3350,#a30016);
   border:2px solid rgba(255,138,148,.7);color:#fff;font-weight:800;font-size:19px;display:inline-flex;align-items:center;justify-content:center;position:relative}
-.sn-avatar-dot{position:absolute;right:0;bottom:2px;width:12px;height:12px;border-radius:50%;background:#22c55e;border:2px solid #120406}
+.sn-avatar-dot{position:absolute;right:0;bottom:2px;width:12px;height:12px;border-radius:50%;background:#22c55e;border:2px solid #061733}
 .sn-greet-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px}
 .sn-greet{font-size:29px;line-height:1.15;font-weight:800;color:#fff;margin:0;letter-spacing:-.02em}
-.sn-greet span{color:#ff2e3f}
+.sn-greet span{color:#ff3350}
 .sn-greet-sub{color:var(--sn-muted);font-size:14.5px;margin:6px 0 0}
 .sn-date-pill{flex:none;display:inline-flex;align-items:center;gap:7px;border:1px solid var(--sn-line);
   background:rgba(38,8,12,.75);color:#f3c2c7;border-radius:12px;padding:9px 12px;font-size:13px;font-weight:600;text-transform:capitalize}
 .sn-search-row{display:flex;gap:10px;margin-bottom:18px}
 .sn-search{flex:1;display:flex;align-items:center;gap:10px;height:54px;padding:0 16px;border-radius:14px;
   border:1px solid var(--sn-line);background:rgba(20,4,7,.85);color:var(--sn-faint);font-size:15px;cursor:pointer;text-align:left}
-.sn-search .anticon{font-size:18px;color:#d8a7ad}
+.sn-search .anticon{font-size:18px;color:#c3d4f2}
 .sn-filter{width:56px;height:54px;flex:none;border:0;border-radius:14px;background:var(--sn-grad);color:#fff;
   font-size:20px;cursor:pointer;box-shadow:0 10px 24px rgba(225,29,46,.45)}
 .sn-section-head{display:flex;align-items:center;justify-content:space-between;margin:8px 2px 2px}
@@ -110,20 +110,20 @@ body.dark .ant-drawer-content,body.dark .ant-drawer-body,.ant-drawer-content,.an
 .ant-btn-default{background:rgba(38,8,12,.8)!important;border-color:var(--sn-line)!important;color:#ffe1e4!important}
 .ant-input,.ant-input-affix-wrapper,.ant-select-selector,.ant-picker,.ant-input-number{
   background:rgba(16,3,5,.9)!important;border:1px solid var(--sn-line)!important;border-radius:13px!important;color:#fff!important;min-height:44px}
-.ant-input::placeholder{color:#a97a80!important}
+.ant-input::placeholder{color:#93aed6!important}
 .ant-tabs-nav{border-bottom:1px solid var(--sn-line2)}
-.ant-tabs-tab-active .ant-tabs-tab-btn{color:#ff7a59!important}
-.ant-tabs-ink-bar{background:#ff2e3f!important}
+.ant-tabs-tab-active .ant-tabs-tab-btn{color:#4da3ff!important}
+.ant-tabs-ink-bar{background:#ff3350!important}
 .ant-tag{border-radius:99px!important;border-color:var(--sn-line)!important;background:rgba(255,46,63,.14)!important;color:#ff8a94!important;font-weight:700}
 .ant-switch-checked{background:var(--sn-blue)!important}
-.ant-progress-bg{background:linear-gradient(90deg,#e11d2e,#ff7a59)!important}
+.ant-progress-bg{background:linear-gradient(90deg,#CE1126,#4da3ff)!important}
 .ant-table{background:transparent!important;color:#ffe1e4!important}
-.ant-table-thead>tr>th{background:rgba(40,6,10,.9)!important;color:var(--sn-muted)!important;border-bottom:1px solid var(--sn-line2)!important;font-size:11px;letter-spacing:.06em}
+.ant-table-thead>tr>th{background:rgba(0,35,78,.92)!important;color:var(--sn-muted)!important;border-bottom:1px solid var(--sn-line2)!important;font-size:11px;letter-spacing:.06em}
 .ant-table-tbody>tr>td{border-bottom:1px solid rgba(225,29,46,.14)!important;background:transparent!important}
 .ant-table-tbody>tr:hover>td{background:rgba(255,46,63,.08)!important}
-.ant-modal-content{background:#170709!important;border:1px solid var(--sn-line);border-radius:19px!important}
+.ant-modal-content{background:#0a2148!important;border:1px solid var(--sn-line);border-radius:19px!important}
 .ant-modal-header{background:transparent!important}
-.ant-dropdown-menu,.ant-select-dropdown,.ant-popover-inner{background:#170709!important;border:1px solid var(--sn-line);border-radius:14px!important}
+.ant-dropdown-menu,.ant-select-dropdown,.ant-popover-inner{background:#0a2148!important;border:1px solid var(--sn-line);border-radius:14px!important}
 
 /* tarjetas de métricas: 2 columnas como la foto, primera azul brillante */
 .ov-page{gap:14px!important}
@@ -134,7 +134,7 @@ body.dark .ant-drawer-content,body.dark .ant-drawer-body,.ant-drawer-content,.an
 .ov-tile-head{padding:16px 16px 0!important;gap:0!important}
 .ov-tile-icon{width:46px;height:46px;border-radius:13px;display:inline-flex!important;align-items:center;justify-content:center;
   font-size:21px!important;color:#fff;background:linear-gradient(145deg,#ff3355,#a30016);box-shadow:0 8px 18px rgba(225,29,46,.4)}
-.ov-vitals .ov-tile:nth-child(3) .ov-tile-icon{background:linear-gradient(145deg,#e11d2e,#8f0018)}
+.ov-vitals .ov-tile:nth-child(3) .ov-tile-icon{background:linear-gradient(145deg,#CE1126,#8f0018)}
 .ov-vitals .ov-tile:nth-child(4) .ov-tile-icon{background:linear-gradient(145deg,#9333ea,#6d28d9)}
 .ov-tile .ov-kicker{position:absolute;top:74px;left:16px;right:16px;font-size:13.5px!important;letter-spacing:0!important;
   text-transform:none!important;color:#e8a9b0!important;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -194,7 +194,7 @@ body.dark .ant-drawer-content,body.dark .ant-drawer-body,.ant-drawer-content,.an
 
 /* login estilo A */
 .login-app{background:radial-gradient(800px 480px at 85% -10%,rgba(220,20,40,.5),transparent 62%),
-  linear-gradient(180deg,#120406,#050102)!important}
+  linear-gradient(180deg,#061733,#020a1a)!important}
 .login-app::before,.login-app::after,.login-content::before,.login-content::after,.login-wrapper::before{display:none}
 .login-wrapper{align-items:center!important;padding:20px!important}
 .login-card{max-width:420px!important;width:100%;background:linear-gradient(165deg,rgba(42,6,10,.9),rgba(16,3,5,.95))!important;
@@ -210,7 +210,7 @@ body.dark .ant-drawer-content,body.dark .ant-drawer-body,.ant-drawer-content,.an
 .welcome{font-size:22px!important;margin:16px 0 22px!important;color:#fff!important}
 .login-form .ant-input-affix-wrapper{min-height:54px;border-radius:14px!important;background:rgba(16,3,5,.92)!important}
 .login-form .ant-btn-primary{height:54px;border-radius:14px!important;font-size:16px;background:var(--sn-grad)!important}
-.sn-footer{text-align:center;color:#a97a80;font-size:12px;margin-top:18px;letter-spacing:.12em}
+.sn-footer{text-align:center;color:#93aed6;font-size:12px;margin-top:18px;letter-spacing:.12em}
 .login-toolbar-btn{background:rgba(38,8,12,.8)!important;border:1px solid var(--sn-line)!important;color:#fff!important}
 @media(max-width:420px){.sn-greet{font-size:25px}.sn-date-pill{display:none}.ov-tile-number{font-size:29px!important}}
 
@@ -234,11 +234,11 @@ body.dark .ant-drawer-content,body.dark .ant-drawer-body,.ant-drawer-content,.an
 .ov-bar-range .ant-select{width:84px!important}
 
 /* ===== SERVIC-NET PRO rojo/negro: pulido ===== */
-body{background:radial-gradient(900px 520px at 85% -10%,rgba(225,29,46,.34),transparent 62%),radial-gradient(700px 500px at -10% 30%,rgba(140,0,20,.28),transparent 60%),linear-gradient(180deg,#160406 0%,#070203 45%,#030101 100%)!important}
+body{background:radial-gradient(900px 520px at 85% -10%,rgba(225,29,46,.34),transparent 62%),radial-gradient(700px 500px at -10% 30%,rgba(140,0,20,.28),transparent 60%),linear-gradient(180deg,#160406 0%,#030f24 45%,#030101 100%)!important}
 .ant-card,.ov-card,.stat-card{backdrop-filter:blur(14px);box-shadow:0 18px 40px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06),0 0 0 1px rgba(225,29,46,.08);transition:transform .18s ease,box-shadow .18s ease}
 .ant-card:hover{transform:translateY(-2px);box-shadow:0 22px 48px rgba(0,0,0,.6),0 0 24px rgba(225,29,46,.18)}
 .sn-logo{box-shadow:0 10px 26px rgba(225,29,46,.45),inset 0 1px 0 rgba(255,255,255,.35)}
-.ant-btn-primary{background:linear-gradient(145deg,#ff2e3f,#c4001d)!important;border:0!important;box-shadow:0 10px 24px rgba(225,29,46,.38)!important}
+.ant-btn-primary{background:linear-gradient(145deg,#ff3350,#c4001d)!important;border:0!important;box-shadow:0 10px 24px rgba(225,29,46,.38)!important}
 .ant-btn-primary:hover{filter:brightness(1.12)}
 /* botones uniformes, incluido Metricas de Xray */
 .ov-bar-actions{align-items:stretch}
@@ -247,10 +247,53 @@ body{background:radial-gradient(900px 520px at 85% -10%,rgba(225,29,46,.34),tran
 .ov-bar-actions .ant-select,.ov-bar-actions select{width:84px!important;max-width:84px!important}
 @media(max-width:768px){.ov-bar-actions>*{flex-basis:80px!important;width:80px!important;min-width:80px!important;max-width:80px!important}.ov-bar-actions .ant-btn{width:80px!important;min-width:80px!important}}
 /* barra inferior pro */
-@media(max-width:768px){.sn-bottom-nav{background:rgba(18,4,6,.88)!important;backdrop-filter:blur(18px);border:1px solid rgba(225,29,46,.35);box-shadow:0 18px 40px rgba(0,0,0,.65),0 0 22px rgba(225,29,46,.15);border-radius:22px}
-.sn-bottom-item.active{color:#ff2e3f!important;text-shadow:0 0 14px rgba(255,46,63,.7)}}
+@media(max-width:768px){.sn-bottom-nav{background:rgba(4,22,52,.9)!important;backdrop-filter:blur(18px);border:1px solid rgba(225,29,46,.35);box-shadow:0 18px 40px rgba(0,0,0,.65),0 0 22px rgba(225,29,46,.15);border-radius:22px}
+.sn-bottom-item.active{color:#ff3350!important;text-shadow:0 0 14px rgba(255,46,63,.7)}}
 /* SN una sola vez en escritorio */
 @media(min-width:769px){.sn-home-brand{display:none!important}}
-.ant-menu-item-selected{background:linear-gradient(90deg,rgba(225,29,46,.28),rgba(225,29,46,.06))!important;color:#fff!important;box-shadow:inset 3px 0 0 #ff2e3f}
+.ant-menu-item-selected{background:linear-gradient(90deg,rgba(225,29,46,.28),rgba(225,29,46,.06))!important;color:#fff!important;box-shadow:inset 3px 0 0 #ff3350}
 .ant-input,.ant-select-selector{border-color:rgba(225,29,46,.28)!important}
-.ant-input:focus,.ant-select-focused .ant-select-selector{box-shadow:0 0 0 3px rgba(225,29,46,.22)!important;border-color:#e11d2e!important}
+.ant-input:focus,.ant-select-focused .ant-select-selector{box-shadow:0 0 0 3px rgba(225,29,46,.22)!important;border-color:#CE1126!important}
+
+/* ===== Bandera dominicana: azul #002D62, rojo #CE1126, blanco ===== */
+:root{--sn-flag-blue:#002D62;--sn-flag-red:#CE1126;--sn-flag-white:#ffffff}
+body{background:
+  radial-gradient(900px 520px at 88% -10%,rgba(206,17,38,.40),transparent 62%),
+  radial-gradient(800px 560px at -12% 25%,rgba(0,70,160,.55),transparent 62%),
+  linear-gradient(180deg,#071a3a 0%,#04122b 48%,#020a1a 100%)!important}
+/* franja tricolor superior tipo bandera */
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:5px;z-index:2000;
+  background:linear-gradient(90deg,#002D62 0 40%,#ffffff 40% 60%,#CE1126 60% 100%)}
+/* logo SN: mitad azul, mitad roja, borde blanco */
+.sn-logo{background:linear-gradient(135deg,#002D62 0 50%,#CE1126 50% 100%)!important;
+  border:2px solid #fff!important;color:#fff!important;box-shadow:0 8px 22px rgba(0,45,98,.55),0 8px 22px rgba(206,17,38,.35)!important}
+.brand-net{color:#ff3350!important}
+.brand-sub{color:#c3d4f2!important}
+/* tarjetas: azul marino con borde blanco suave y franja tricolor arriba */
+.ant-card,.ov-card,.stat-card{background:linear-gradient(160deg,rgba(0,45,98,.62),rgba(4,20,48,.82))!important;
+  border:1px solid rgba(255,255,255,.20)!important;position:relative}
+.ant-card::before,.ov-card::before,.stat-card::before{content:"";position:absolute;top:0;left:14px;right:14px;height:3px;border-radius:0 0 4px 4px;
+  background:linear-gradient(90deg,#1f6fd6 0 40%,#ffffff 40% 60%,#CE1126 60% 100%)}
+/* primera métrica roja como la foto, resto azul */
+.ov-tile:first-child,.stat-card:first-child{background:linear-gradient(145deg,#e63950,#CE1126 55%,#8f0a1c)!important}
+/* botones primarios rojos, secundarios azules con borde blanco */
+.ant-btn-primary{background:linear-gradient(145deg,#e63950,#CE1126 60%,#9c0d20)!important;border:1px solid rgba(255,255,255,.35)!important;color:#fff!important}
+.ant-btn-default{background:rgba(0,45,98,.65)!important;border:1px solid rgba(255,255,255,.28)!important;color:#fff!important}
+.ant-switch-checked{background:#CE1126!important}
+.ant-progress-bg{background:linear-gradient(90deg,#1f6fd6,#ffffff,#CE1126)!important}
+/* menú lateral azul marino, seleccionado rojo */
+.ant-sidebar,.sider-nav{background:linear-gradient(180deg,rgba(0,35,78,.92),rgba(3,15,36,.96))!important}
+.ant-menu-item-selected{background:linear-gradient(90deg,rgba(206,17,38,.85),rgba(206,17,38,.35))!important;color:#fff!important;
+  box-shadow:inset 3px 0 0 #fff!important}
+/* barra inferior móvil azul con activo rojo */
+@media(max-width:768px){.sn-bottom-nav{background:rgba(4,22,52,.92)!important;border:1px solid rgba(255,255,255,.25)!important}
+.sn-bottom-item{color:#c3d4f2!important}.sn-bottom-item.active{color:#ff3350!important}}
+/* login tricolor */
+.login-card{background:linear-gradient(165deg,rgba(0,45,98,.78),rgba(4,20,48,.94))!important;
+  border:1px solid rgba(255,255,255,.28)!important;box-shadow:0 24px 60px rgba(0,0,0,.6),0 0 0 1px rgba(206,17,38,.25)!important}
+.ant-input{background:rgba(2,12,30,.75)!important;border:1px solid rgba(255,255,255,.25)!important;color:#fff!important}
+.ant-input:focus,.ant-input-focused{border-color:#fff!important;box-shadow:0 0 0 2px rgba(206,17,38,.45)!important}
+.ant-table-thead>tr>th{background:rgba(0,35,78,.95)!important;color:#fff!important}
+.ant-tabs-ink-bar{background:#CE1126!important}
+.ant-tag{border-color:rgba(255,255,255,.3)!important}
+::selection{background:#CE1126;color:#fff}
