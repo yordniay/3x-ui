@@ -168,9 +168,10 @@ export default function LoginPage() {
               </div>
             ) : (
               <div className="login-card">
+                <div className="sn-login-logo" aria-hidden="true">SN</div>
                 <div className="brand">
                   <span className="brand-name">SERVIC-NET</span>
-                  <span className="brand-accent" aria-hidden="true" />
+                  <span className="sn-tagline">Panel de control</span>
                 </div>
                 <h2 className="welcome">
                   <b>{t('pages.login.title')}</b>
@@ -237,6 +238,7 @@ export default function LoginPage() {
                     </Form.Item>
                   </Form>
                 </FormProvider>
+                <div className="sn-footer">SERVIC-NET · YCRNET</div>
                               </div>
             )}
           </div>

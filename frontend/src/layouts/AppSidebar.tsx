@@ -46,7 +46,7 @@ const DONATE_URL = 'https://donate.sanaei.dev/';
 // Mac glyph to the Linux and Windows operators who are most of this panel's.
 const SHORTCUT_MODIFIER = /Mac|iPhone|iPad|iPod/.test(navigator.userAgent) ? '⌘' : 'Ctrl';
 const DOCS_URL = 'https://docs.sanaei.dev/';
-const REPO_URL = 'https://github.com/MHSanaei/3x-ui';
+const REPO_URL = 'https://github.com/yordniay/3x-ui';
 const LOGOUT_KEY = '__logout__';
 const RAIL_WIDTH = 72;
 const SIDER_WIDTH = 220;
@@ -413,7 +413,8 @@ export default function AppSidebar({ confirmLeave }: AppSidebarProps = {}) {
       >
         <div className="sider-brand">
           <div className="brand-block">
-            <span className="brand-text">{railCollapsed ? 'SN' : 'SERVIC-NET'}</span>
+            <span className="sn-logo" aria-hidden="true">SN</span>
+            {!railCollapsed && <span className="brand-text">SERVIC-NET</span>}
           </div>
           {!railCollapsed && (
             <div className="brand-actions">
@@ -507,6 +508,7 @@ export default function AppSidebar({ confirmLeave }: AppSidebarProps = {}) {
       >
         <div className="drawer-header">
           <div className="brand-block">
+            <span className="sn-logo" aria-hidden="true">SN</span>
             <span className="drawer-brand">SERVIC-NET</span>
           </div>
           <div className="drawer-header-actions">
@@ -592,6 +594,7 @@ export default function AppSidebar({ confirmLeave }: AppSidebarProps = {}) {
           }}
         >
           <MenuOutlined aria-hidden />
+          <span>SERVIC-NET</span>
         </button>
       )}
     </div>
