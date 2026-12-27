@@ -251,7 +251,7 @@ var defaultValueMap = map[string]string{
 
 	"xrayOutboundTestUrl": "https://www.google.com/generate_204",
 	"panelOutbound":       "",
-	"devChannelEnable":    "false",
+	"devChannelEnable":    "true",
 
 	// LDAP defaults
 	"ldapEnable":             "false",

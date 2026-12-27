@@ -64,7 +64,6 @@ export default function OverviewActionBar({
   status,
   isMobile,
   accessLogEnable,
-  panelVersion,
   latestVersion,
   updateAvailable,
   historyRange,
@@ -209,13 +208,7 @@ export default function OverviewActionBar({
         >
           {`${t('update')} ${formatPanelVersion(latestVersion)}`}
         </Tag>
-      ) : (
-        <Tooltip title={t('pages.index.updatePanel')}>
-          <button type="button" className="ov-panel-version ov-mono" onClick={onOpenPanelUpdate}>
-            {formatPanelVersion(panelVersion)}
-          </button>
-        </Tooltip>
-      )}
+      ) : null}
 
       <div className="ov-bar-actions">
         {actionGroups.map((group, groupIndex) => (
