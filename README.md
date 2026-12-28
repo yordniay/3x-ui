@@ -23,6 +23,21 @@ Built as an enhanced fork of the original X-UI project, SERVIC-NET adds broader 
 > [!IMPORTANT]
 > This project is intended for personal use only. Please do not use it for illegal purposes or in a production environment.
 
+## Downloads
+
+Latest panel downloads (Windows and Linux) are published in [Releases](https://github.com/yordniay/YCR-PANEL/releases):
+
+- **Windows:** [x-ui-windows-amd64.zip](https://github.com/yordniay/YCR-PANEL/releases/download/dev-latest/x-ui-windows-amd64.zip)
+- **Linux amd64:** [x-ui-linux-amd64.tar.gz](https://github.com/yordniay/YCR-PANEL/releases/download/dev-latest/x-ui-linux-amd64.tar.gz)
+- **Linux arm64:** [x-ui-linux-arm64.tar.gz](https://github.com/yordniay/YCR-PANEL/releases/download/dev-latest/x-ui-linux-arm64.tar.gz)
+- All platforms (armv7, armv6, armv5, 386, s390x) with `.sha256` checksums: [dev-latest release](https://github.com/yordniay/YCR-PANEL/releases/tag/dev-latest)
+
+Linux install:
+
+```bash
+bash <(curl -Ls https://raw.githubusercontent.com/yordniay/YCR-PANEL/main/install.sh) dev
+```
+
 ## Features
 
 - **Multi-protocol inbounds** — VLESS, VMess, Trojan, Shadowsocks, WireGuard, AmneziaWG, TUIC v5, Hysteria2, MTProto, HTTP, SOCKS (Mixed), Dokodemo-door / Tunnel, and TUN.
