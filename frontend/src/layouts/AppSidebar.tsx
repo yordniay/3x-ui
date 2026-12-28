@@ -427,6 +427,11 @@ export default function AppSidebar({ confirmLeave }: AppSidebarProps = {}) {
           items={toMenuItems(utilItems)}
           onClick={onMenuClick}
         />
+        {!railCollapsed && (
+          <div className="panel-version" style={{ padding: '10px 18px 14px', fontSize: 13, opacity: 0.75 }}>
+            v3.13.0
+          </div>
+        )}
       </Layout.Sider>
 
       <Drawer
@@ -513,6 +518,9 @@ export default function AppSidebar({ confirmLeave }: AppSidebarProps = {}) {
             setDrawerOpen(false);
           }}
         />
+        <div className="panel-version" style={{ padding: '10px 18px 14px', fontSize: 13, opacity: 0.75 }}>
+          v3.13.0
+        </div>
       </Drawer>
 
       {!drawerOpen && (
