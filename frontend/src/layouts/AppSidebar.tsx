@@ -30,7 +30,6 @@ import {
 
 import { endPanelSession } from '@/api/inboundInvalidation';
 import { HttpUtil } from '@/utils';
-import { formatPanelVersion } from '@/lib/panel-version';
 import { pauseAnimationsUntilLeave, themeModeKey, useTheme } from '@/hooks/useTheme';
 import type { ThemeMode } from '@/hooks/useTheme';
 import { useAllSettings } from '@/api/queries/useAllSettings';
@@ -47,16 +46,6 @@ const SIDER_WIDTH = 220;
 const SIDEBAR_PINNED_KEY = 'sidebar-pinned';
 
 let hoveredAcrossRemounts = false;
-
-function VersionBadge({ version, collapsed }: { version: string; collapsed?: boolean }) {
-  if (!version) return null;
-  const label = formatPanelVersion(version);
-  return (
-    <span className="sider-version" title={label}>
-      {!collapsed && <span className="sider-version-text">{label}</span>}
-    </span>
-  );
-}
 
 function ThemeCycleButton({
   id,
@@ -177,7 +166,6 @@ export default function AppSidebar({ confirmLeave }: AppSidebarProps = {}) {
   }, [updateHovered]);
 
   const currentTheme: 'light' | 'dark' = isDark ? 'dark' : 'light';
-  const panelVersion = window.X_UI_CUR_VER || '';
 
   const tabs = useMemo<{ key: string; icon: ComponentType; title: string }[]>(
     () => [
@@ -439,9 +427,6 @@ export default function AppSidebar({ confirmLeave }: AppSidebarProps = {}) {
           items={toMenuItems(utilItems)}
           onClick={onMenuClick}
         />
-        <div className="sider-footer">
-          <VersionBadge version={panelVersion} collapsed={railCollapsed} />
-        </div>
       </Layout.Sider>
 
       <Drawer
@@ -528,9 +513,6 @@ export default function AppSidebar({ confirmLeave }: AppSidebarProps = {}) {
             setDrawerOpen(false);
           }}
         />
-        <div className="drawer-footer">
-          <VersionBadge version={panelVersion} />
-        </div>
       </Drawer>
 
       {!drawerOpen && (
