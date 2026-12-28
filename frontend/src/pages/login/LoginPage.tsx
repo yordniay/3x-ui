@@ -171,7 +171,7 @@ export default function LoginPage() {
                 <div className="sn-login-hero">
                   <div className="sn-login-logo" aria-hidden="true">S</div>
                   <div className="brand">
-                    <span className="brand-name">SERVIC<span className="brand-dash">-</span><span className="brand-net">NET</span></span>
+                    <span className="brand-name">NET<span className="brand-dash">-</span><span className="brand-net">SERVIC</span></span>
                     <span className="sn-tagline">Conecta <i className="dot dot-red" /> Servicio <i className="dot dot-blue" /> Soporte</span>
                   </div>
                   <p className="sn-hero-sub">Tu red de servicios de confianza, en cualquier momento y lugar.</p>
@@ -248,7 +248,7 @@ export default function LoginPage() {
                   <span className="badge-purple">Rápido y confiable</span>
                   <span className="badge-red">Soporte 24/7</span>
                 </div>
-                <div className="sn-footer">SERVIC-NET · YCRNET</div>
+                <div className="sn-footer">NET-SERVIC · YCRNET</div>
               </div>
               </div>
             )}

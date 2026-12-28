@@ -357,8 +357,8 @@ export default function AppSidebar({ confirmLeave }: AppSidebarProps = {}) {
       >
         <div className="sider-brand">
           <div className="brand-block">
-            <span className="sn-logo" aria-hidden="true">SN</span>
-            {!railCollapsed && (<span className="brand-copy"><span className="brand-text">SERVIC-<span className="brand-net">NET</span></span><span className="brand-sub">Admin Dashboard</span></span>)}
+            <span className="sn-logo" aria-hidden="true">NS</span>
+            {!railCollapsed && (<span className="brand-copy"><span className="brand-text">NET-<span className="brand-net">SERVIC</span></span><span className="brand-sub">Admin Dashboard</span></span>)}
           </div>
           {!railCollapsed && (
             <div className="brand-actions">
@@ -447,8 +447,8 @@ export default function AppSidebar({ confirmLeave }: AppSidebarProps = {}) {
       >
         <div className="drawer-header">
           <div className="brand-block">
-            <span className="sn-logo" aria-hidden="true">SN</span>
-            <span className="brand-copy"><span className="drawer-brand">SERVIC-<span className="brand-net">NET</span></span><span className="brand-sub">Admin Dashboard</span></span>
+            <span className="sn-logo" aria-hidden="true">NS</span>
+            <span className="brand-copy"><span className="drawer-brand">NET-<span className="brand-net">SERVIC</span></span><span className="brand-sub">Admin Dashboard</span></span>
           </div>
           <div className="drawer-header-actions">
             <ThemeCycleButton

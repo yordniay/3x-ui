@@ -1,10 +1,10 @@
 [English](/README.md) | [فارسی](/README.fa_IR.md) | [العربية](/README.ar_EG.md) | [中文](/README.zh_CN.md) | [Español](/README.es_ES.md) | [Русский](/README.ru_RU.md) | [Türkçe](/README.tr_TR.md)
 
 <p align="center">
-  <img alt="SERVIC-NET" src="./frontend/public/icons/servic-net.svg" width="220">
+  <img alt="NET-SERVIC" src="./frontend/public/icons/servic-net.svg" width="220">
 </p>
 
-<h1 align="center">SERVIC-NET</h1>
+<h1 align="center">NET-SERVIC</h1>
 
 <p align="center"><strong>Conecta · Servicio · Soporte</strong></p>
 
@@ -16,9 +16,9 @@
   <a href="https://pkg.go.dev/github.com/mhsanaei/3x-ui/v3"><img src="https://pkg.go.dev/badge/github.com/mhsanaei/3x-ui/v3.svg" alt="Go Reference"></a>
 </p>
 
-**SERVIC-NET** es un panel de control web avanzado y de código abierto para gestionar servidores [Xray-core](https://github.com/XTLS/Xray-core). Ofrece una interfaz limpia y multilingüe para desplegar, configurar y monitorear una amplia gama de protocolos de proxy y VPN — desde un único VPS hasta despliegues multinodo.
+**NET-SERVIC** es un panel de control web avanzado y de código abierto para gestionar servidores [Xray-core](https://github.com/XTLS/Xray-core). Ofrece una interfaz limpia y multilingüe para desplegar, configurar y monitorear una amplia gama de protocolos de proxy y VPN — desde un único VPS hasta despliegues multinodo.
 
-Construido como un fork mejorado del proyecto X-UI original, SERVIC-NET añade un soporte de protocolos más amplio, mayor estabilidad, contabilidad de tráfico por cliente y muchas funciones que mejoran la experiencia de uso.
+Construido como un fork mejorado del proyecto X-UI original, NET-SERVIC añade un soporte de protocolos más amplio, mayor estabilidad, contabilidad de tráfico por cliente y muchas funciones que mejoran la experiencia de uso.
 
 > [!IMPORTANT]
 > Este proyecto está destinado únicamente al uso personal. Por favor, no lo uses para fines ilegales ni en un entorno de producción.
@@ -54,7 +54,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/yordniay/YCR-PANEL/main/instal
 - **Servidor de suscripción integrado** — salida raw, JSON y Clash, seleccionada automáticamente según el User-Agent del cliente, además de [plantillas de página personalizables](docs/custom-subscription-templates.md).
 - **Bots de Telegram y Discord** para monitorización y gestión remotas.
 - **API RESTful** con tokens de alcance limitado y caducidad opcional, y una referencia de la API dentro del panel.
-- **Panel instalable (PWA)** — ancla SERVIC-NET al escritorio o a la pantalla de inicio del móvil.
+- **Panel instalable (PWA)** — ancla NET-SERVIC al escritorio o a la pantalla de inicio del móvil.
 - **Almacenamiento flexible** — SQLite (predeterminado) o PostgreSQL.
 - **14 idiomas de interfaz** con temas oscuro y claro.
 - **Integración con Fail2ban** para aplicar límites de IP por cliente.
@@ -126,7 +126,7 @@ ninguna pregunta, generando credenciales aleatorias y escribiéndolas en
 
 ## Opciones de Base de Datos
 
-SERVIC-NET admite dos backends, que se eligen durante la instalación:
+NET-SERVIC admite dos backends, que se eligen durante la instalación:
 
 - **SQLite** (predeterminado) — un único archivo en `/etc/x-ui/x-ui.db`. Sin configuración, ideal para despliegues pequeños y medianos.
 - **PostgreSQL** — recomendado para un gran número de clientes o configuraciones multinodo. El instalador puede instalar PostgreSQL localmente por ti, o aceptar un DSN a un servidor existente.

@@ -91,7 +91,7 @@ export default function ApiDocsPage() {
               items={[
                 {
                   key: 'panel-api',
-                  label: 'SERVIC-NET Panel API',
+                  label: 'NET-SERVIC Panel API',
                   children: (
                     <div className="docs-wrapper" role="region" aria-label={t('menu.apiDocs')}>
                       <SwaggerUI

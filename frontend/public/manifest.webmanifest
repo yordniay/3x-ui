@@ -1,6 +1,6 @@
 {
-  "name": "SERVIC-NET",
-  "short_name": "SERVIC-NET",
+  "name": "NET-SERVIC",
+  "short_name": "NET-SERVIC",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

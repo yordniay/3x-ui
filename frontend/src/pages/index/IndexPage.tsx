@@ -232,9 +232,9 @@ export default function IndexPage() {
                 <div className="ov-page">
                   <div className="sn-home-head">
                     <div className="sn-home-brand">
-                      <span className="sn-logo sn-home-logo" aria-hidden="true">SN</span>
+                      <span className="sn-logo sn-home-logo" aria-hidden="true">NS</span>
                       <span className="brand-copy">
-                        <span className="sn-home-name">SERVIC-<span className="brand-net">NET</span></span>
+                        <span className="sn-home-name">NET-<span className="brand-net">SERVIC</span></span>
                         <span className="brand-sub">Admin Dashboard</span>
                       </span>
                     </div>
