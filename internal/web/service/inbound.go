@@ -1924,7 +1924,57 @@ func (s *InboundService) AddInboundContext(ctx context.Context, inbound *model.I
 			return wirecodec.WithInboundConfigRejection(common.NewError(conflict.String()), wirecodec.InboundPortConflict)
 		}
 		markDirty := false
-		if err := tx.Omit("ClientStats").Save(inbound).Error; err != nil {
+		// NET-SERVIC: reuse the lowest free inbound number, so deleting
+		// inbound 2 and creating a new one gives it number 2 again instead
+		// of the AUTOINCREMENT counter climbing forever. Orphan rows left
+		// keyed by that id are dropped first so nothing stale rebinds.
+		{
+			var usedIDs []int
+			if err := tx.Model(&model.Inbound{}).Order("id ASC").Pluck("id", &usedIDs).Error; err != nil {
+				return err
+			}
+			used := make(map[int]bool, len(usedIDs))
+			for _, usedID := range usedIDs {
+				used[usedID] = true
+			}
+			freeID := 1
+			for used[freeID] {
+				freeID++
+			}
+			inbound.Id = freeID
+			for _, orphan := range []struct {
+				model any
+				where string
+			}{
+				{&model.ClientInbound{}, "inbound_id = ?"},
+				{&model.Host{}, "inbound_id = ?"},
+				{&model.HostTombstone{}, "inbound_id = ?"},
+				{&xray.ClientTraffic{}, "inbound_id = ?"},
+				{&model.InboundFallback{}, "master_id = ? OR child_id = ?"},
+			} {
+				q := tx.Where(orphan.where, freeID)
+				if orphan.where != "inbound_id = ?" {
+					q = tx.Where(orphan.where, freeID, freeID)
+				}
+				if err := q.Delete(orphan.model).Error; err != nil {
+					return err
+				}
+			}
+			var balancers []model.SubBalancer
+			if err := tx.Find(&balancers).Error; err != nil {
+				return err
+			}
+			for i := range balancers {
+				before := balancers[i].InboundIds
+				balancers[i].InboundIds = slices.DeleteFunc(before, func(b int) bool { return b == freeID })
+				if len(balancers[i].InboundIds) != len(before) {
+					if err := tx.Save(&balancers[i]).Error; err != nil {
+						return err
+					}
+				}
+			}
+		}
+		if err := tx.Omit("ClientStats").Create(inbound).Error; err != nil {
 			return err
 		}
 		// Embedded AmneziaWG owns a relay port derived from its local row id.
