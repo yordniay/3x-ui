@@ -2191,6 +2191,7 @@ func (s *InboundService) delInbound(id int) (bool, func(), error) {
 		logger.Debug("DelInbound: inbound not found, id:", id)
 	}
 
+	shiftedRestart := false
 	if err := runSerializedTx(func(tx *gorm.DB) error {
 		var stored model.Inbound
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id", "node_id", "tag").
@@ -2206,12 +2207,34 @@ func (s *InboundService) delInbound(id int) (bool, func(), error) {
 		if err := s.deleteInboundRow(tx, id); err != nil {
 			return err
 		}
+		// NET-SERVIC: renumber the survivors so the numbers stay sequential
+		// positions (deleting inbound 2 makes the old 3 become 2 at once,
+		// instead of leaving a gap until a new inbound reuses it).
+		var shiftedNodeIDs []int
+		if stored.Id != 0 {
+			var compactErr error
+			shiftedRestart, shiftedNodeIDs, compactErr = compactInboundIDsTx(tx)
+			if compactErr != nil {
+				return compactErr
+			}
+		}
+		nodeIDs := shiftedNodeIDs
 		if loadErr == nil && ib.NodeID != nil {
-			return (&NodeService{}).MarkNodeDirtyTx(tx, *ib.NodeID)
+			nodeIDs = append(nodeIDs, *ib.NodeID)
+		}
+		for _, nodeID := range uniqueInts(nodeIDs) {
+			if err := (&NodeService{}).MarkNodeDirtyTx(tx, nodeID); err != nil {
+				return err
+			}
 		}
 		return nil
 	}); err != nil {
 		return needRestart, nil, err
+	}
+	if shiftedRestart {
+		// A renumbered local inbound derives relay ports from its id, so the
+		// generated Xray config must be rebuilt with the new numbers.
+		needRestart = true
 	}
 	if postCommitApply != nil {
 		postCommitApply()
@@ -2282,6 +2305,143 @@ func (s *InboundService) deleteInboundRow(tx *gorm.DB, id int) error {
 	return nil
 }
 
+// compactInboundIDsTx renumbers every inbound to its sequential position
+// (1..N, preserving order) inside the delete transaction, moving every row
+// keyed by a changed id along with it: client links, traffic stats, hosts,
+// fallbacks, sub-balancers and move receipts. It returns whether a renumbered
+// local enabled inbound forces an Xray restart, plus the node ids hosting a
+// renumbered inbound so they can be marked dirty. Only the panel delete path
+// calls this; internal row deletions (node sync, moves, expiry) keep ids
+// stable. A renumbered inbound reserved by an active move aborts the delete.
+func compactInboundIDsTx(tx *gorm.DB) (bool, []int, error) {
+	var rows []model.Inbound
+	if err := tx.Select("id", "node_id", "enable").Order("id ASC").Find(&rows).Error; err != nil {
+		return false, nil, err
+	}
+	type shift struct {
+		oldID, newID int
+		nodeID       *int
+		enable       bool
+	}
+	var shifts []shift
+	for i, row := range rows {
+		if target := i + 1; row.Id != target {
+			shifts = append(shifts, shift{oldID: row.Id, newID: target, nodeID: row.NodeID, enable: row.Enable})
+		}
+	}
+	if len(shifts) == 0 {
+		return false, nil, nil
+	}
+	oldIDs := make([]int, 0, len(shifts))
+	for _, sh := range shifts {
+		oldIDs = append(oldIDs, sh.oldID)
+	}
+	if err := inboundmove.CheckInboundFences(tx.Statement.Context, tx, oldIDs); err != nil {
+		return false, nil, err
+	}
+
+	// Ascending order is safe: each target is below its old id and was freed
+	// by the delete or by the previous shift, never colliding with a survivor.
+	references := []struct{ table, column string }{
+		{"client_inbounds", "inbound_id"},
+		{"client_traffics", "inbound_id"},
+		{"hosts", "inbound_id"},
+		{"host_tombstones", "inbound_id"},
+		{"inbound_fallbacks", "master_id"},
+		{"inbound_fallbacks", "child_id"},
+		{"inbound_move_jobs", "inbound_id"},
+		{"inbound_move_jobs", "active_inbound_id"},
+		{"inbound_move_jobs", "source_binding_inbound_id"},
+		{"inbound_move_jobs", "destination_binding_inbound_id"},
+		{"inbound_move_participants", "inbound_id"},
+		{"inbound_move_participants", "local_inbound_id"},
+	}
+	mapping := make(map[int]int, len(shifts))
+	needRestart := false
+	var nodeIDs []int
+	for _, sh := range shifts {
+		mapping[sh.oldID] = sh.newID
+		if sh.nodeID != nil {
+			nodeIDs = append(nodeIDs, *sh.nodeID)
+		} else if sh.enable {
+			needRestart = true
+		}
+		if err := tx.Exec("UPDATE inbounds SET id = ? WHERE id = ?", sh.newID, sh.oldID).Error; err != nil {
+			return false, nil, err
+		}
+		for _, ref := range references {
+			if !tx.Migrator().HasTable(ref.table) {
+				continue
+			}
+			statement := fmt.Sprintf("UPDATE %s SET %s = ? WHERE %s = ?", ref.table, ref.column, ref.column)
+			if err := tx.Exec(statement, sh.newID, sh.oldID).Error; err != nil {
+				return false, nil, err
+			}
+		}
+	}
+
+	// Membership revision tokens are keyed by inbound id and maintained by
+	// triggers on client_inbounds; drop tokens orphaned by the renumber and
+	// mint one for any renumbered inbound that has no client link to fire it.
+	if tx.Migrator().HasTable("inbound_membership_revisions") {
+		if err := tx.Exec("DELETE FROM inbound_membership_revisions WHERE inbound_id NOT IN (SELECT id FROM inbounds)").Error; err != nil {
+			return false, nil, err
+		}
+		revision := "lower(hex(randomblob(16)))"
+		if database.IsPostgres() {
+			revision = "md5(random()::text || clock_timestamp()::text)"
+		}
+		insert := "INSERT INTO inbound_membership_revisions (inbound_id, revision) " +
+			"SELECT id, " + revision + " FROM inbounds " +
+			"WHERE id NOT IN (SELECT inbound_id FROM inbound_membership_revisions)"
+		if err := tx.Exec(insert).Error; err != nil {
+			return false, nil, err
+		}
+	}
+
+	// Sub-balancers select members by id (and weight them by id) in JSON.
+	if tx.Migrator().HasTable(&model.SubBalancer{}) {
+		var balancers []model.SubBalancer
+		if err := tx.Find(&balancers).Error; err != nil {
+			return false, nil, err
+		}
+		for i := range balancers {
+			changed := false
+			for j, memberID := range balancers[i].InboundIds {
+				if newID, ok := mapping[memberID]; ok {
+					balancers[i].InboundIds[j] = newID
+					changed = true
+				}
+			}
+			if len(balancers[i].MemberWeights) > 0 {
+				weights := make(map[int]float64, len(balancers[i].MemberWeights))
+				for memberID, weight := range balancers[i].MemberWeights {
+					if newID, ok := mapping[memberID]; ok {
+						memberID = newID
+						changed = true
+					}
+					weights[memberID] = weight
+				}
+				balancers[i].MemberWeights = weights
+			}
+			if changed {
+				if err := tx.Save(&balancers[i]).Error; err != nil {
+					return false, nil, err
+				}
+			}
+		}
+	}
+
+	// Keep the AUTOINCREMENT counter at the new maximum so any insert path
+	// that does not pick its own id continues from the last position.
+	if !database.IsPostgres() && tx.Migrator().HasTable("sqlite_sequence") {
+		if err := tx.Exec("UPDATE sqlite_sequence SET seq = (SELECT COALESCE(MAX(id), 0) FROM inbounds) WHERE name = ?", "inbounds").Error; err != nil {
+			return false, nil, err
+		}
+	}
+	return needRestart, nodeIDs, nil
+}
+
 type BulkDelInboundResult struct {
 	Deleted int                    `json:"deleted"`
 	Skipped []BulkDelInboundReport `json:"skipped,omitempty"`
@@ -2302,6 +2462,12 @@ func (s *InboundService) DelInbounds(ids []int) (BulkDelInboundResult, bool, err
 	needRestart := false
 	var pushIDs []int
 	var nodePushes []func()
+	// Deleting renumbers the survivors, so go highest-first (and once per
+	// id): deleting 2 first would turn the old 3 into 2 and a later "3"
+	// in the list would then hit a different inbound.
+	ids = slices.Clone(ids)
+	sort.Sort(sort.Reverse(sort.IntSlice(ids)))
+	ids = slices.Compact(ids)
 	for _, id := range ids {
 		r, nodePush, err := s.delInbound(id)
 		if nodePush != nil {
