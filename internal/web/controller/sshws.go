@@ -373,7 +373,10 @@ func sshWsTraffic() map[string][2]int64 {
 
 // Banner SSH: texto que la app del cliente muestra al conectar, antes
 // de la clave. Vive en /etc/ssh-ws-banner.txt y sshd lo sirve solo al
-// grupo sshws (Match Group sshws). Vacio = sin banner.
+// grupo sshws (Match Group sshws). Vacio = sin banner. La plantilla
+// puede llevar USER, EXP, DAYS, TRF y LIMIT: el servidor los reemplaza
+// por los datos de cada cliente (banner dinamico / check user en
+// /checkUser del mismo puerto manual activo).
 func sshWsBanner() string {
 	data, err := os.ReadFile("/etc/ssh-ws-banner.txt")
 	if err != nil {
@@ -1065,8 +1068,8 @@ func (a *SshWsController) banner(c *gin.Context) {
 	}
 	text := strings.ReplaceAll(*req.Banner, "\r\n", "\n")
 	text = strings.ReplaceAll(text, "\r", "\n")
-	if len(text) > 2000 {
-		jsonMsg(c, "Banner demasiado largo (maximo 2000 caracteres)", errors.New("banner too long"))
+	if len(text) > 4000 {
+		jsonMsg(c, "Banner demasiado largo (maximo 4000 caracteres)", errors.New("banner too long"))
 		return
 	}
 	for _, r := range text {

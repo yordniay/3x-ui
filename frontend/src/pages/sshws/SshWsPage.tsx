@@ -233,6 +233,7 @@ export default function SshWsPage() {
       `Puerto: ${info.port || port}`,
       `TLS: ${info.tls ? 'Sí' : 'No'}`,
       ...(info.speedMbps ? [`Velocidad: ${info.speedMbps} Mbps`] : []),
+      `Check User: http://${info.host}:${info.port || port}/checkUser?user=${info.username}`,
     ].join('\n');
     try {
       await navigator.clipboard.writeText(text);
@@ -339,8 +340,8 @@ export default function SshWsPage() {
                           bannerDirtyRef.current = true;
                           setBannerDirty(true);
                         }}
-                        rows={3}
-                        maxLength={2000}
+                        rows={6}
+                        maxLength={4000}
                         showCount
                         placeholder="Ej.: Bienvenido a NET-SERVIC"
                       />
@@ -355,9 +356,32 @@ export default function SshWsPage() {
                           Guardar banner
                         </Button>
                         <Typography.Text type="secondary">
-                          Vacío = sin banner
+                          Vacío = sin banner · Variables: USER, EXP, DAYS, TRF, LIMIT
+                          (se reemplazan por los datos de cada cliente)
                         </Typography.Text>
                       </Space>
+                      {host ? (
+                        <Space wrap>
+                          <Typography.Text type="secondary">
+                            Check User:{' '}
+                            <strong>
+                              http://{host}:{port}/checkUser?user=USUARIO
+                            </strong>
+                          </Typography.Text>
+                          <Button
+                            size="small"
+                            icon={<CopyOutlined aria-hidden />}
+                            onClick={() => {
+                              void navigator.clipboard
+                                .writeText(`http://${host}:${port}/checkUser`)
+                                .then(() => messageApi.success('Check User copiado'))
+                                .catch(() => messageApi.error('No se pudo copiar'));
+                            }}
+                          >
+                            Copiar
+                          </Button>
+                        </Space>
+                      ) : null}
                     </Space>
                   </Card>
                 </Col>
