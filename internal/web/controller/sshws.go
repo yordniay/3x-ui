@@ -57,6 +57,7 @@ func (a *SshWsController) initRouter(g *gin.RouterGroup) {
 	g.POST("/block", a.block)
 	g.POST("/unblock", a.unblock)
 	g.POST("/delete", a.delete)
+	g.POST("/speed", a.speed)
 	g.POST("/port", a.port)
 	g.POST("/toggle", a.toggle)
 	g.POST("/sync-v2", a.syncV2)
@@ -74,11 +75,12 @@ func (a *SshWsController) requirePanelSession(c *gin.Context) {
 }
 
 type sshWsUser struct {
-	Username string `json:"username"`
-	Expiry   string `json:"expiry"`
-	Blocked  bool   `json:"blocked"`
-	Online   bool   `json:"online"`
-	Expired  bool   `json:"expired"`
+	Username  string  `json:"username"`
+	Expiry    string  `json:"expiry"`
+	Blocked   bool    `json:"blocked"`
+	Online    bool    `json:"online"`
+	Expired   bool    `json:"expired"`
+	SpeedMbps float64 `json:"speedMbps"`
 }
 
 type sshWsRequest struct {
@@ -88,7 +90,8 @@ type sshWsRequest struct {
 	Port     int    `json:"port" form:"port"`
 	OldPort  int    `json:"oldPort" form:"oldPort"`
 	Which    string `json:"which" form:"which"`
-	Enabled  *bool  `json:"enabled" form:"enabled"`
+	Enabled  *bool    `json:"enabled" form:"enabled"`
+	SpeedMbps *float64 `json:"speedMbps" form:"speedMbps"`
 }
 
 type sshWsPortState struct {
@@ -260,6 +263,43 @@ func sshWsOnlineUids() map[string]bool {
 	return online
 }
 
+// Limitador de velocidad SSH por cliente: /etc/ssh-ws-limits.conf con
+// lineas usuario=mbps (0 o ausente = sin limite). Lo aplica el proxy
+// ssh-ws de la laptop en subida y bajada; se programa al crear el
+// cliente en el panel o despues con el boton Velocidad.
+func sshWsSpeedLimits() map[string]float64 {
+	limits := map[string]float64{}
+	data, err := os.ReadFile("/etc/ssh-ws-limits.conf")
+	if err != nil {
+		return limits
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if k, v, ok := strings.Cut(line, "="); ok {
+			if n, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil && n > 0 {
+				limits[strings.TrimSpace(k)] = n
+			}
+		}
+	}
+	return limits
+}
+
+func sshWsValidSpeed(c *gin.Context, mbps float64) bool {
+	if mbps < 0 || mbps > 10000 {
+		jsonMsg(c, "Velocidad invalida (0 = sin limite, maximo 10000 Mbps)", errors.New("invalid speed"))
+		return false
+	}
+	return true
+}
+
+func sshWsSetSpeed(username string, mbps float64) error {
+	return sshWsRun("", "/usr/local/bin/sshws", "velocidad", username,
+		strconv.FormatFloat(mbps, 'f', -1, 64))
+}
+
 func sshWsListUsers() ([]sshWsUser, error) {
 	g, err := sshWsEnsureGroup()
 	if err != nil {
@@ -285,6 +325,7 @@ func sshWsListUsers() ([]sshWsUser, error) {
 		}
 	}
 	online := sshWsOnlineUids()
+	limits := sshWsSpeedLimits()
 	today := time.Now().UTC().Format("2006-01-02")
 	users := []sshWsUser{}
 	for name := range names {
@@ -299,7 +340,8 @@ func sshWsListUsers() ([]sshWsUser, error) {
 			Expiry:   expiry,
 			Blocked:  strings.HasPrefix(hash, "!") || strings.HasPrefix(hash, "*"),
 			Online:   online[u.Uid],
-			Expired:  expiry != "" && expiry < today,
+			Expired:   expiry != "" && expiry < today,
+			SpeedMbps: limits[name],
 		})
 	}
 	sort.Slice(users, func(i, j int) bool { return users[i].Username < users[j].Username })
@@ -428,11 +470,12 @@ func sshWsV2Users() []sshWsV2User {
 func sshWsInfo(c *gin.Context, username, password, expiry string) gin.H {
 	host := sshWsHost(c)
 	return gin.H{
-		"username": username,
-		"password": password,
-		"expiry":   expiry,
-		"host":     host,
-		"port":     sshWsCurrentPort(),
+		"username":  username,
+		"password":  password,
+		"expiry":    expiry,
+		"host":      host,
+		"port":      sshWsCurrentPort(),
+		"speedMbps": sshWsSpeedLimits()[username],
 	}
 }
 
@@ -478,6 +521,16 @@ func (a *SshWsController) create(c *gin.Context) {
 		jsonMsg(c, "Ese usuario ya existe", errors.New("user exists"))
 		return
 	}
+	speed := 0.0
+	if req.SpeedMbps != nil {
+		speed = *req.SpeedMbps
+	}
+	if !sshWsValidSpeed(c, speed) {
+		return
+	}
+	if speed > 0 && !sshWsHelper(c) {
+		return
+	}
 	password := req.Password
 	if password == "" {
 		var err error
@@ -505,6 +558,13 @@ func (a *SshWsController) create(c *gin.Context) {
 		_ = sshWsRun("", "userdel", req.Username)
 		jsonMsg(c, "No se pudo poner la clave", err)
 		return
+	}
+	if speed > 0 {
+		if err := sshWsSetSpeed(req.Username, speed); err != nil {
+			_ = sshWsRun("", "userdel", req.Username)
+			jsonMsg(c, "No se pudo poner el limite de velocidad", err)
+			return
+		}
 	}
 	jsonMsgObj(c, "Usuario SSH WebSocket creado", sshWsInfo(c, req.Username, password, expiry), nil)
 }
@@ -600,6 +660,7 @@ func (a *SshWsController) delete(c *gin.Context) {
 		jsonMsg(c, "No es un usuario SSH WebSocket", errors.New("not sshws user"))
 		return
 	}
+	_ = sshWsSetSpeed(req.Username, 0)
 	_ = sshWsRun("", "pkill", "-u", req.Username)
 	time.Sleep(time.Second)
 	_ = sshWsRun("", "pkill", "-9", "-u", req.Username)
@@ -608,6 +669,35 @@ func (a *SshWsController) delete(c *gin.Context) {
 		return
 	}
 	jsonMsg(c, "Usuario eliminado", nil)
+}
+
+// speed programa el limitador de velocidad (Mbps) de un cliente SSH;
+// 0 = sin limite. Lo aplica el proxy ssh-ws en subida y bajada.
+func (a *SshWsController) speed(c *gin.Context) {
+	req := sshWsBind(c)
+	if !sshWsIsMember(req.Username) {
+		jsonMsg(c, "No es un usuario SSH WebSocket", errors.New("not sshws user"))
+		return
+	}
+	if req.SpeedMbps == nil {
+		jsonMsg(c, "Falta la velocidad", errors.New("missing speed"))
+		return
+	}
+	if !sshWsValidSpeed(c, *req.SpeedMbps) {
+		return
+	}
+	if !sshWsHelper(c) {
+		return
+	}
+	if err := sshWsSetSpeed(req.Username, *req.SpeedMbps); err != nil {
+		jsonMsg(c, "No se pudo poner el limite de velocidad", err)
+		return
+	}
+	msg := "Sin limite de velocidad"
+	if *req.SpeedMbps > 0 {
+		msg = fmt.Sprintf("Velocidad limitada a %s Mbps", strconv.FormatFloat(*req.SpeedMbps, 'f', -1, 64))
+	}
+	jsonMsgObj(c, msg, gin.H{"username": req.Username, "speedMbps": *req.SpeedMbps}, nil)
 }
 
 // port cambia un puerto manual por otro (oldPort -> port; sin oldPort

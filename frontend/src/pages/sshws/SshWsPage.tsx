@@ -25,6 +25,7 @@ import {
   KeyOutlined,
   LockOutlined,
   PlusOutlined,
+  DashboardOutlined,
   ReloadOutlined,
   ThunderboltOutlined,
   UnlockOutlined,
@@ -41,6 +42,7 @@ interface SshWsUser {
   blocked: boolean;
   online: boolean;
   expired: boolean;
+  speedMbps?: number;
 }
 
 interface SshWsInfo {
@@ -49,6 +51,7 @@ interface SshWsInfo {
   expiry: string;
   host: string;
   port: number;
+  speedMbps?: number;
 }
 
 interface SshWsPortState {
@@ -81,9 +84,11 @@ export default function SshWsPage() {
   const [busy, setBusy] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [renewUser, setRenewUser] = useState<SshWsUser | null>(null);
+  const [speedUser, setSpeedUser] = useState<SshWsUser | null>(null);
   const [info, setInfo] = useState<SshWsInfo | null>(null);
   const [createForm] = Form.useForm();
   const [renewForm] = Form.useForm();
+  const [speedForm] = Form.useForm();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -128,6 +133,7 @@ export default function SshWsPage() {
       username: values.username,
       days: values.days ?? 30,
       password: values.password || '',
+      speedMbps: values.speedMbps ?? 0,
     });
     if (ok) {
       setCreateOpen(false);
@@ -143,6 +149,16 @@ export default function SshWsPage() {
       days: values.days ?? 30,
     });
     if (ok) setRenewUser(null);
+  };
+
+  const onSpeed = async () => {
+    if (!speedUser) return;
+    const values = await speedForm.validateFields();
+    const ok = await act('/panel/api/sshws/speed', {
+      username: speedUser.username,
+      speedMbps: values.speedMbps ?? 0,
+    });
+    if (ok) setSpeedUser(null);
   };
 
   const onChangePort = async (oldPort: number) => {
@@ -169,6 +185,7 @@ export default function SshWsPage() {
       `Clave: ${info.password}`,
       `Vence: ${info.expiry || 'sin vencimiento'}`,
       `Puerto: ${info.port || port}`,
+      ...(info.speedMbps ? [`Velocidad: ${info.speedMbps} Mbps`] : []),
     ].join('\n');
     try {
       await navigator.clipboard.writeText(text);
@@ -285,6 +302,8 @@ export default function SshWsPage() {
                         </Space>
                         <Typography.Text type="secondary">
                           Vence: {u.expiry || 'sin vencimiento'}
+                          {' · '}
+                          {u.speedMbps ? `Velocidad: ${u.speedMbps} Mbps` : 'Sin límite de velocidad'}
                         </Typography.Text>
                         <Space wrap>
                           <Button
@@ -295,6 +314,16 @@ export default function SshWsPage() {
                             }}
                           >
                             Renovar
+                          </Button>
+                          <Button
+                            size="small"
+                            icon={<DashboardOutlined aria-hidden />}
+                            onClick={() => {
+                              speedForm.setFieldsValue({ speedMbps: u.speedMbps ?? 0 });
+                              setSpeedUser(u);
+                            }}
+                          >
+                            Velocidad
                           </Button>
                           <Button
                             size="small"
@@ -361,7 +390,7 @@ export default function SshWsPage() {
           cancelText="Cancelar"
           confirmLoading={busy}
         >
-          <Form form={createForm} layout="vertical" initialValues={{ days: 30 }}>
+          <Form form={createForm} layout="vertical" initialValues={{ days: 30, speedMbps: 0 }}>
             <Form.Item
               name="username"
               label="Usuario"
@@ -381,6 +410,9 @@ export default function SshWsPage() {
             <Form.Item name="password" label="Clave (vacío = automática)">
               <Input placeholder="Automática" autoComplete="off" />
             </Form.Item>
+            <Form.Item name="speedMbps" label="Velocidad (Mbps, 0 = sin límite)">
+              <InputNumber min={0} max={10000} step={0.5} style={{ width: '100%' }} />
+            </Form.Item>
           </Form>
         </Modal>
 
@@ -396,6 +428,22 @@ export default function SshWsPage() {
           <Form form={renewForm} layout="vertical" initialValues={{ days: 30 }}>
             <Form.Item name="days" label="Días a sumar">
               <InputNumber min={1} max={3650} style={{ width: '100%' }} />
+            </Form.Item>
+          </Form>
+        </Modal>
+
+        <Modal
+          title={speedUser ? `Velocidad de ${speedUser.username}` : 'Velocidad'}
+          open={speedUser !== null}
+          onOk={() => void onSpeed()}
+          onCancel={() => setSpeedUser(null)}
+          okText="Guardar"
+          cancelText="Cancelar"
+          confirmLoading={busy}
+        >
+          <Form form={speedForm} layout="vertical">
+            <Form.Item name="speedMbps" label="Velocidad (Mbps, 0 = sin límite)">
+              <InputNumber min={0} max={10000} step={0.5} style={{ width: '100%' }} />
             </Form.Item>
           </Form>
         </Modal>
@@ -424,6 +472,12 @@ export default function SshWsPage() {
               Vence: {info.expiry || 'sin vencimiento'}
               <br />
               Puerto: <strong>{info.port || port}</strong>
+              {info.speedMbps ? (
+                <>
+                  <br />
+                  Velocidad: <strong>{info.speedMbps} Mbps</strong>
+                </>
+              ) : null}
             </Typography.Paragraph>
           ) : null}
         </Modal>
