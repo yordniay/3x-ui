@@ -82,6 +82,7 @@ type sshWsUser struct {
 	Online    bool    `json:"online"`
 	Expired   bool    `json:"expired"`
 	SpeedMbps float64 `json:"speedMbps"`
+	Tls       bool    `json:"tls"`
 }
 
 type sshWsRequest struct {
@@ -96,6 +97,7 @@ type sshWsRequest struct {
 	NewUsername string `json:"newUsername" form:"newUsername"`
 	EditDays *int     `json:"editDays" form:"editDays"`
 	Blocked  *bool    `json:"blocked" form:"blocked"`
+	Tls      *bool    `json:"tls" form:"tls"`
 }
 
 type sshWsPortState struct {
@@ -300,6 +302,36 @@ func sshWsValidSpeed(c *gin.Context, mbps float64) bool {
 	return true
 }
 
+// Tipo TLS por cliente: /etc/ssh-ws-tls.conf con usuario=tls|plain
+// (ausente = plain, sin TLS). Se elige al crear el cliente; el mismo
+// puerto manual acepta ambos y el proxy corta la conexion si el tipo
+// no coincide con el del cliente.
+func sshWsTlsTypes() map[string]bool {
+	types := map[string]bool{}
+	data, err := os.ReadFile("/etc/ssh-ws-tls.conf")
+	if err != nil {
+		return types
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if k, v, ok := strings.Cut(line, "="); ok {
+			types[strings.TrimSpace(k)] = strings.TrimSpace(v) == "tls"
+		}
+	}
+	return types
+}
+
+func sshWsSetTls(username string, tls bool) error {
+	tipo := "sin-tls"
+	if tls {
+		tipo = "tls"
+	}
+	return sshWsRun("", "/usr/local/bin/sshws", "tipo", username, tipo)
+}
+
 func sshWsSetSpeed(username string, mbps float64) error {
 	return sshWsRun("", "/usr/local/bin/sshws", "velocidad", username,
 		strconv.FormatFloat(mbps, 'f', -1, 64))
@@ -331,6 +363,7 @@ func sshWsListUsers() ([]sshWsUser, error) {
 	}
 	online := sshWsOnlineUids()
 	limits := sshWsSpeedLimits()
+	tlsTypes := sshWsTlsTypes()
 	today := time.Now().UTC().Format("2006-01-02")
 	users := []sshWsUser{}
 	for name := range names {
@@ -347,6 +380,7 @@ func sshWsListUsers() ([]sshWsUser, error) {
 			Online:   online[u.Uid],
 			Expired:   expiry != "" && expiry < today,
 			SpeedMbps: limits[name],
+			Tls:       tlsTypes[name],
 		})
 	}
 	sort.Slice(users, func(i, j int) bool { return users[i].Username < users[j].Username })
@@ -481,6 +515,7 @@ func sshWsInfo(c *gin.Context, username, password, expiry string) gin.H {
 		"host":      host,
 		"port":      sshWsCurrentPort(),
 		"speedMbps": sshWsSpeedLimits()[username],
+		"tls":       sshWsTlsTypes()[username],
 	}
 }
 
@@ -533,7 +568,8 @@ func (a *SshWsController) create(c *gin.Context) {
 	if !sshWsValidSpeed(c, speed) {
 		return
 	}
-	if speed > 0 && !sshWsHelper(c) {
+	tls := req.Tls != nil && *req.Tls
+	if (speed > 0 || tls) && !sshWsHelper(c) {
 		return
 	}
 	password := req.Password
@@ -568,6 +604,13 @@ func (a *SshWsController) create(c *gin.Context) {
 		if err := sshWsSetSpeed(req.Username, speed); err != nil {
 			_ = sshWsRun("", "userdel", req.Username)
 			jsonMsg(c, "No se pudo poner el limite de velocidad", err)
+			return
+		}
+	}
+	if _, err := os.Stat("/usr/local/bin/sshws"); err == nil {
+		if err := sshWsSetTls(req.Username, tls); err != nil {
+			_ = sshWsRun("", "userdel", req.Username)
+			jsonMsg(c, "No se pudo poner el tipo TLS", err)
 			return
 		}
 	}
@@ -619,10 +662,12 @@ func (a *SshWsController) edit(c *gin.Context) {
 	}
 	currentSpeed := sshWsSpeedLimits()[req.Username]
 	speedChanged := req.SpeedMbps != nil && *req.SpeedMbps != currentSpeed
+	currentTls := sshWsTlsTypes()[req.Username]
+	tlsChanged := req.Tls != nil && *req.Tls != currentTls
 	if (speedChanged || newName != req.Username) && currentSpeed > 0 && !sshWsHelper(c) {
 		return
 	}
-	if speedChanged && !sshWsHelper(c) {
+	if (speedChanged || tlsChanged) && !sshWsHelper(c) {
 		return
 	}
 	// Renombrar primero; si esta conectado hay que cortar sus sesiones,
@@ -633,17 +678,22 @@ func (a *SshWsController) edit(c *gin.Context) {
 		if currentSpeed > 0 {
 			_ = sshWsSetSpeed(req.Username, 0)
 		}
+		_ = sshWsRun("", "/usr/local/bin/sshws", "tipo", req.Username, "borrar")
 		_ = sshWsRun("", "pkill", "-u", req.Username)
 		time.Sleep(time.Second)
 		if err := sshWsRun("", "usermod", "-l", newName, req.Username); err != nil {
 			if currentSpeed > 0 {
 				_ = sshWsSetSpeed(req.Username, currentSpeed)
 			}
+			_ = sshWsSetTls(req.Username, currentTls)
 			jsonMsg(c, "No se pudo renombrar el usuario", err)
 			return
 		}
 		if currentSpeed > 0 && !speedChanged {
 			_ = sshWsSetSpeed(newName, currentSpeed)
+		}
+		if !tlsChanged {
+			_ = sshWsSetTls(newName, currentTls)
 		}
 	}
 	if password != "" {
@@ -667,6 +717,14 @@ func (a *SshWsController) edit(c *gin.Context) {
 			jsonMsg(c, "No se pudo poner el limite de velocidad", err)
 			return
 		}
+	}
+	if tlsChanged {
+		if err := sshWsSetTls(newName, *req.Tls); err != nil {
+			jsonMsg(c, "No se pudo poner el tipo TLS", err)
+			return
+		}
+		// Cortar sesiones abiertas: el tipo nuevo aplica ya.
+		_ = sshWsRun("", "pkill", "-u", newName)
 	}
 	// Bloqueo al final: chpasswd quitaria el ! del hash.
 	if req.Blocked != nil {
@@ -694,6 +752,7 @@ func (a *SshWsController) edit(c *gin.Context) {
 	jsonMsgObj(c, "Cliente editado", gin.H{
 		"username": newName, "expiry": expiry,
 		"speedMbps": sshWsSpeedLimits()[newName],
+		"tls":       sshWsTlsTypes()[newName],
 	}, nil)
 }
 
@@ -789,6 +848,7 @@ func (a *SshWsController) delete(c *gin.Context) {
 		return
 	}
 	_ = sshWsSetSpeed(req.Username, 0)
+	_ = sshWsRun("", "/usr/local/bin/sshws", "tipo", req.Username, "borrar")
 	_ = sshWsRun("", "pkill", "-u", req.Username)
 	time.Sleep(time.Second)
 	_ = sshWsRun("", "pkill", "-9", "-u", req.Username)

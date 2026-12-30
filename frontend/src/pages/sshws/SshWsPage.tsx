@@ -11,6 +11,7 @@ import {
   Modal,
   Popconfirm,
   Row,
+  Segmented,
   Space,
   Spin,
   Statistic,
@@ -40,6 +41,7 @@ interface SshWsUser {
   online: boolean;
   expired: boolean;
   speedMbps?: number;
+  tls?: boolean;
 }
 
 interface SshWsInfo {
@@ -49,6 +51,7 @@ interface SshWsInfo {
   host: string;
   port: number;
   speedMbps?: number;
+  tls?: boolean;
 }
 
 interface SshWsPortState {
@@ -129,6 +132,7 @@ export default function SshWsPage() {
       days: values.days ?? 30,
       password: values.password || '',
       speedMbps: values.speedMbps ?? 0,
+      tls: values.tipo === 'tls',
     });
     if (ok) {
       setCreateOpen(false);
@@ -147,6 +151,7 @@ export default function SshWsPage() {
       password: '',
       editDays: days,
       speedMbps: u.speedMbps ?? 0,
+      tipo: u.tls ? 'tls' : 'sin-tls',
       blocked: u.blocked,
     });
     setEditUser(u);
@@ -161,6 +166,7 @@ export default function SshWsPage() {
       password: values.password || '',
       editDays: values.editDays ?? 0,
       speedMbps: values.speedMbps ?? 0,
+      tls: values.tipo === 'tls',
       blocked: !!values.blocked,
     });
     if (ok) setEditUser(null);
@@ -190,6 +196,7 @@ export default function SshWsPage() {
       `Clave: ${info.password}`,
       `Vence: ${info.expiry || 'sin vencimiento'}`,
       `Puerto: ${info.port || port}`,
+      `TLS: ${info.tls ? 'Sí' : 'No'}`,
       ...(info.speedMbps ? [`Velocidad: ${info.speedMbps} Mbps`] : []),
     ].join('\n');
     try {
@@ -297,6 +304,7 @@ export default function SshWsPage() {
                         <Space wrap>
                           <strong>{u.username}</strong>
                           {u.online ? <Tag color="red">En línea</Tag> : null}
+                          {u.tls ? <Tag color="blue">Con TLS</Tag> : <Tag>Sin TLS</Tag>}
                           {u.blocked ? (
                             <Tag color="default">Bloqueado</Tag>
                           ) : u.expired ? (
@@ -351,7 +359,7 @@ export default function SshWsPage() {
           cancelText="Cancelar"
           confirmLoading={busy}
         >
-          <Form form={createForm} layout="vertical" initialValues={{ days: 30, speedMbps: 0 }}>
+          <Form form={createForm} layout="vertical" initialValues={{ days: 30, speedMbps: 0, tipo: 'sin-tls' }}>
             <Form.Item
               name="username"
               label="Usuario"
@@ -373,6 +381,15 @@ export default function SshWsPage() {
             </Form.Item>
             <Form.Item name="speedMbps" label="Velocidad (Mbps, 0 = sin límite)">
               <InputNumber min={0} max={10000} step={0.5} style={{ width: '100%' }} />
+            </Form.Item>
+            <Form.Item name="tipo" label="Tipo">
+              <Segmented
+                block
+                options={[
+                  { label: 'Sin TLS', value: 'sin-tls' },
+                  { label: 'Con TLS', value: 'tls' },
+                ]}
+              />
             </Form.Item>
           </Form>
         </Modal>
@@ -409,6 +426,15 @@ export default function SshWsPage() {
             <Form.Item name="speedMbps" label="Velocidad (Mbps, 0 = sin límite)">
               <InputNumber min={0} max={10000} step={0.5} style={{ width: '100%' }} />
             </Form.Item>
+            <Form.Item name="tipo" label="Tipo">
+              <Segmented
+                block
+                options={[
+                  { label: 'Sin TLS', value: 'sin-tls' },
+                  { label: 'Con TLS', value: 'tls' },
+                ]}
+              />
+            </Form.Item>
             <Form.Item name="blocked" label="Bloqueado" valuePropName="checked">
               <Switch />
             </Form.Item>
@@ -439,6 +465,8 @@ export default function SshWsPage() {
               Vence: {info.expiry || 'sin vencimiento'}
               <br />
               Puerto: <strong>{info.port || port}</strong>
+              <br />
+              TLS: <strong>{info.tls ? 'Sí' : 'No'}</strong>
               {info.speedMbps ? (
                 <>
                   <br />
