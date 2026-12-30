@@ -90,9 +90,21 @@ func sshWsBind(c *gin.Context) sshWsRequest {
 }
 
 func sshWsRun(stdin string, name string, args ...string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, name, args...)
+	// El servicio del panel corre con ProtectSystem=full (/etc de solo
+	// lectura), así que useradd/chpasswd/etc. deben salir del sandbox:
+	// se ejecutan en una unidad transitoria con systemd-run, igual que el
+	// actualizador del panel. Sin systemd se ejecuta directo.
+	var cmd *exec.Cmd
+	if systemdRun, err := exec.LookPath("systemd-run"); err == nil {
+		unit := fmt.Sprintf("net-servic-sshws-%d", time.Now().UnixNano())
+		runArgs := []string{"--unit", unit, "--wait", "--pipe", "--collect", "--quiet", name}
+		runArgs = append(runArgs, args...)
+		cmd = exec.CommandContext(ctx, systemdRun, runArgs...)
+	} else {
+		cmd = exec.CommandContext(ctx, name, args...)
+	}
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)
 	}
