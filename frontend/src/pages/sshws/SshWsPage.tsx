@@ -12,6 +12,7 @@ import {
   Popconfirm,
   Row,
   Segmented,
+  Select,
   Space,
   Spin,
   Statistic,
@@ -21,13 +22,23 @@ import {
   message,
 } from 'antd';
 import {
+  ApiOutlined,
+  CloudOutlined,
   CopyOutlined,
   DeleteOutlined,
+  DownloadOutlined,
   EditOutlined,
+  FilterOutlined,
+  GlobalOutlined,
+  NodeIndexOutlined,
   PlusOutlined,
   ReloadOutlined,
+  SafetyCertificateOutlined,
   SaveOutlined,
+  StopOutlined,
   ThunderboltOutlined,
+  UploadOutlined,
+  WifiOutlined,
 } from '@ant-design/icons';
 
 import { useTheme } from '@/hooks/useTheme';
@@ -64,22 +75,56 @@ interface SshWsPortState {
   enabled: boolean;
 }
 
+interface SshWsVisualRule {
+  id: string;
+  name: string;
+  destination: string;
+  output: 'direct' | 'warp' | 'block';
+  enabled: boolean;
+}
+
 interface SshWsRouting {
   enabled: boolean;
+  network?: string;
+  domainStrategy?: string;
+  dnsPreset?: string;
+  dns4_1?: string;
+  dns4_2?: string;
+  dns6_1?: string;
+  dns6_2?: string;
+  fakeDns?: boolean;
+  warp?: boolean;
+  warpActive?: boolean;
   ads: boolean;
+  trackers?: boolean;
   adult: boolean;
+  malware?: boolean;
+  hcaptcha?: boolean;
   social: boolean;
   streaming: boolean;
   p2p: boolean;
   private: boolean;
   active?: boolean;
   adsDomains?: number;
+  trackersDomains?: number;
   adultDomains?: number;
+  malwareDomains?: number;
   allowed?: number;
   blocked?: number;
+  warpCount?: number;
+  directCount?: number;
   lastBlocked?: string[];
   rules?: string;
+  visualRules?: SshWsVisualRule[];
 }
+
+const DNS_PRESETS: Record<string, { label: string; dns4_1: string; dns4_2: string; dns6_1: string; dns6_2: string }> = {
+  cloudflare: { label: 'Cloudflare', dns4_1: '1.1.1.1', dns4_2: '1.0.0.1', dns6_1: '2606:4700:4700::1111', dns6_2: '2606:4700:4700::1001' },
+  google: { label: 'Google', dns4_1: '8.8.8.8', dns4_2: '8.8.4.4', dns6_1: '2001:4860:4860::8888', dns6_2: '2001:4860:4860::8844' },
+  adguard: { label: 'AdGuard', dns4_1: '94.140.14.14', dns4_2: '94.140.15.15', dns6_1: '2a10:50c0::ad1:ff', dns6_2: '2a10:50c0::ad2:ff' },
+  quad9: { label: 'Quad9', dns4_1: '9.9.9.9', dns4_2: '149.112.112.112', dns6_1: '2620:fe::fe', dns6_2: '2620:fe::9' },
+  opendns: { label: 'OpenDNS', dns4_1: '208.67.222.222', dns4_2: '208.67.220.220', dns6_1: '2620:119:35::35', dns6_2: '2620:119:53::53' },
+};
 
 interface SshWsList {
   users: SshWsUser[];
@@ -131,6 +176,12 @@ export default function SshWsPage() {
   const [rules, setRules] = useState('');
   const [rulesDirty, setRulesDirty] = useState(false);
   const rulesDirtyRef = useRef(false);
+  const [openCard, setOpenCard] = useState<string>('red');
+  const [dnsFields, setDnsFields] = useState({ dns4_1: '', dns4_2: '', dns6_1: '', dns6_2: '' });
+  const dnsDirtyRef = useRef(false);
+  const [visualRules, setVisualRules] = useState<SshWsVisualRule[]>([]);
+  const visualDirtyRef = useRef(false);
+  const importRef = useRef<HTMLInputElement | null>(null);
 
   const load = useCallback(async (showSpinner = true) => {
     if (showSpinner) setLoading(true);
@@ -148,6 +199,17 @@ export default function SshWsPage() {
       if (msg.obj.routing) {
         setRouting(msg.obj.routing);
         if (!rulesDirtyRef.current) setRules(msg.obj.routing.rules ?? '');
+        if (!dnsDirtyRef.current) {
+          setDnsFields({
+            dns4_1: msg.obj.routing.dns4_1 ?? '',
+            dns4_2: msg.obj.routing.dns4_2 ?? '',
+            dns6_1: msg.obj.routing.dns6_1 ?? '',
+            dns6_2: msg.obj.routing.dns6_2 ?? '',
+          });
+        }
+        if (!visualDirtyRef.current) {
+          setVisualRules(msg.obj.routing.visualRules ?? []);
+        }
       }
     } else {
       messageApi.error(msg?.msg || 'No se pudieron cargar los usuarios');
@@ -242,14 +304,24 @@ export default function SshWsPage() {
     await act('/panel/api/sshws/toggle', { port: target, enabled });
   };
 
-  const onRouting = async (key: keyof SshWsRouting, value: boolean) => {
-    if (!routing) return;
-    const next = { ...routing, [key]: value };
+  const postRouting = async (next: SshWsRouting) => {
     setRouting(next);
     await act('/panel/api/sshws/routing', {
       enabled: next.enabled,
+      network: next.network ?? 'dual',
+      domainStrategy: next.domainStrategy ?? 'IPIfNonMatch',
+      dnsPreset: next.dnsPreset ?? 'cloudflare',
+      dns4_1: dnsFields.dns4_1 || next.dns4_1 || '',
+      dns4_2: dnsFields.dns4_2 || next.dns4_2 || '',
+      dns6_1: dnsFields.dns6_1 || next.dns6_1 || '',
+      dns6_2: dnsFields.dns6_2 || next.dns6_2 || '',
+      fakeDns: !!next.fakeDns,
+      warp: !!next.warp,
       ads: next.ads,
+      trackers: !!next.trackers,
       adult: next.adult,
+      malware: !!next.malware,
+      hcaptcha: !!next.hcaptcha,
       social: next.social,
       streaming: next.streaming,
       p2p: next.p2p,
@@ -257,10 +329,96 @@ export default function SshWsPage() {
     });
   };
 
+  const onRouting = async (patch: Partial<SshWsRouting>) => {
+    if (!routing) return;
+    await postRouting({ ...routing, ...patch });
+  };
+
+  const onDnsPreset = async (key: string) => {
+    if (!routing) return;
+    const preset = DNS_PRESETS[key];
+    if (!preset) return;
+    const fields = {
+      dns4_1: preset.dns4_1,
+      dns4_2: preset.dns4_2,
+      dns6_1: preset.dns6_1,
+      dns6_2: preset.dns6_2,
+    };
+    setDnsFields(fields);
+    dnsDirtyRef.current = false;
+    const next = { ...routing, dnsPreset: key, ...fields };
+    setRouting(next);
+    await act('/panel/api/sshws/routing', {
+      dnsPreset: key,
+      ...fields,
+    });
+  };
+
+  const onSaveDns = async () => {
+    if (!routing) return;
+    if (
+      await act('/panel/api/sshws/routing', {
+        dnsPreset: routing.dnsPreset ?? 'custom',
+        ...dnsFields,
+      })
+    ) {
+      dnsDirtyRef.current = false;
+    }
+  };
+
   const onSaveRules = async () => {
     if (await act('/panel/api/sshws/routing-rules', { rules })) {
       rulesDirtyRef.current = false;
       setRulesDirty(false);
+    }
+  };
+
+  const onSaveVisualRules = async () => {
+    if (
+      await act('/panel/api/sshws/routing-rules-json', {
+        rulesJson: JSON.stringify(visualRules),
+      })
+    ) {
+      visualDirtyRef.current = false;
+    }
+  };
+
+  const editVisualRule = (idx: number, patch: Partial<SshWsVisualRule>) => {
+    visualDirtyRef.current = true;
+    setVisualRules((prev) => prev.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
+  };
+
+  const exportRules = () => {
+    const blob = new Blob([JSON.stringify(visualRules, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'net-servic-reglas-ssh.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const importRules = async (file: File) => {
+    try {
+      const parsed = JSON.parse(await file.text()) as SshWsVisualRule[];
+      if (!Array.isArray(parsed)) throw new Error('formato');
+      visualDirtyRef.current = true;
+      setVisualRules(
+        parsed.map((r, i) => ({
+          id: String(r.id || `regla-${Date.now()}-${i}`),
+          name: String(r.name || ''),
+          destination: String(r.destination || ''),
+          output: (['direct', 'warp', 'block'].includes(r.output)
+            ? r.output
+            : 'block') as SshWsVisualRule['output'],
+          enabled: r.enabled !== false,
+        })),
+      );
+      messageApi.success('Reglas importadas, pulsa Guardar reglas');
+    } catch {
+      messageApi.error('Archivo de reglas inválido');
     }
   };
 
@@ -432,79 +590,667 @@ export default function SshWsPage() {
                       ) : null}
                     </Space>
                     {routing ? (
-                      <Space direction="vertical" size={8} style={{ marginTop: 16, width: '100%' }}>
-                        <Typography.Text strong>Enrutamiento SSH</Typography.Text>
-                        <Space wrap>
-                          <Switch
-                            checked={routing.enabled}
-                            loading={busy}
-                            onChange={(v) => void onRouting('enabled', v)}
-                          />
-                          <Typography.Text>Enrutamiento activado</Typography.Text>
-                          {routing.active ? (
-                            <Tag color="green">Servicio activo</Tag>
-                          ) : (
-                            <Tag color="orange">Servicio inactivo</Tag>
-                          )}
-                        </Space>
-                        {(
-                          [
-                            ['ads', 'Bloquear anuncios y malware'],
-                            ['adult', 'Bloquear adultos'],
-                            ['social', 'Bloquear redes sociales'],
-                            ['streaming', 'Bloquear streaming'],
-                            ['p2p', 'Bloquear P2P / torrent'],
-                            ['private', 'Permitir red local (router)'],
-                          ] as [keyof SshWsRouting, string][]
-                        ).map(([key, label]) => (
-                          <Space key={key} wrap>
+                      <div style={{ marginTop: 20 }}>
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 12,
+                            flexWrap: 'wrap',
+                          }}
+                        >
+                          <Typography.Title level={3} style={{ margin: 0 }}>
+                            Enrutamiento
+                          </Typography.Title>
+                          <Space wrap>
+                            {routing.active ? (
+                              <Tag color="green">Servicio activo</Tag>
+                            ) : (
+                              <Tag color="orange">Servicio inactivo</Tag>
+                            )}
                             <Switch
-                              checked={!!routing[key]}
+                              checked={routing.enabled}
                               loading={busy}
-                              disabled={!routing.enabled}
-                              onChange={(v) => void onRouting(key, v)}
+                              onChange={(v) => void onRouting({ enabled: v })}
                             />
-                            <Typography.Text>{label}</Typography.Text>
                           </Space>
-                        ))}
+                        </div>
                         <Typography.Text type="secondary">
-                          Permitidas: {routing.allowed ?? 0} · Bloqueadas: {routing.blocked ?? 0}
-                          {' · '}Lista anuncios: {(routing.adsDomains ?? 0).toLocaleString()} dominios
-                          {' · '}Lista adultos: {(routing.adultDomains ?? 0).toLocaleString()} dominios
+                          Permitidas: {routing.allowed ?? 0} · Bloqueadas:{' '}
+                          {routing.blocked ?? 0} · Por WARP: {routing.warpCount ?? 0} ·
+                          Directas: {routing.directCount ?? 0}
                         </Typography.Text>
                         {routing.lastBlocked && routing.lastBlocked.length > 0 ? (
-                          <Typography.Text type="secondary">
-                            Últimos bloqueados: {routing.lastBlocked.slice(-5).join(' · ')}
-                          </Typography.Text>
+                          <div>
+                            <Typography.Text type="secondary">
+                              Últimos bloqueados:{' '}
+                              {routing.lastBlocked.slice(-5).join(' · ')}
+                            </Typography.Text>
+                          </div>
                         ) : null}
-                        <Typography.Text strong>Reglas personalizadas</Typography.Text>
-                        <Input.TextArea
-                          value={rules}
-                          onChange={(e) => {
-                            setRules(e.target.value);
-                            rulesDirtyRef.current = true;
-                            setRulesDirty(true);
-                          }}
-                          rows={5}
-                          maxLength={20000}
-                          showCount
-                          placeholder={'ejemplo.com\n!permitido.com'}
-                        />
-                        <Space wrap>
-                          <Button
-                            type="primary"
-                            icon={<SaveOutlined aria-hidden />}
-                            loading={busy}
-                            disabled={!rulesDirty}
-                            onClick={() => void onSaveRules()}
+
+                        {(
+                          [
+                            {
+                              key: 'red',
+                              icon: <NodeIndexOutlined aria-hidden />,
+                              color: '#2f6fed',
+                              title: 'Tipo de Red',
+                              desc: 'IPv4 o IPv6 estrictos; Dual consulta IPv4 primero y IPv6 como respaldo',
+                            },
+                            {
+                              key: 'dns',
+                              icon: <GlobalOutlined aria-hidden />,
+                              color: '#0f9d76',
+                              title: 'DNS para VPN y servidor',
+                              desc: 'Consultas DNS para el VPN y resolver local del servidor',
+                            },
+                            {
+                              key: 'warp',
+                              icon: <CloudOutlined aria-hidden />,
+                              color: '#d97a16',
+                              title: 'WARP global',
+                              desc: routing.warp && routing.warpActive ? '● ACTIVO' : '○ INACTIVO',
+                            },
+                            {
+                              key: 'filtros',
+                              icon: <FilterOutlined aria-hidden />,
+                              color: '#8b5cf6',
+                              title: 'Filtros de Contenido',
+                              desc: 'Publicidad, rastreadores, malware',
+                            },
+                            {
+                              key: 'reglas',
+                              icon: <ApiOutlined aria-hidden />,
+                              color: '#1d7fb8',
+                              title: 'Reglas Personalizadas',
+                              desc: 'Reglas visuales por destino y salida',
+                            },
+                          ] as const
+                        ).map((card) => (
+                          <div
+                            key={card.key}
+                            style={{
+                              marginTop: 14,
+                              border: '1px solid rgba(128,140,160,0.35)',
+                              borderRadius: 18,
+                              padding: '16px 18px',
+                              background: isDark ? 'rgba(20,24,34,0.85)' : 'rgba(245,247,252,0.9)',
+                            }}
                           >
-                            Guardar reglas
-                          </Button>
-                          <Typography.Text type="secondary">
-                            Una por línea: dominio o IP/CIDR para bloquear, !dominio para permitir
-                          </Typography.Text>
-                        </Space>
-                      </Space>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setOpenCard(openCard === card.key ? '' : card.key)
+                              }
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 14,
+                                width: '100%',
+                                background: 'none',
+                                border: 'none',
+                                cursor: 'pointer',
+                                textAlign: 'left',
+                                color: 'inherit',
+                                padding: 0,
+                              }}
+                            >
+                              <span
+                                style={{
+                                  width: 48,
+                                  height: 48,
+                                  borderRadius: 14,
+                                  display: 'grid',
+                                  placeItems: 'center',
+                                  fontSize: 22,
+                                  color: card.color,
+                                  background: `${card.color}26`,
+                                  flexShrink: 0,
+                                }}
+                              >
+                                {card.icon}
+                              </span>
+                              <span style={{ flex: 1, minWidth: 0 }}>
+                                <span
+                                  style={{ display: 'block', fontSize: 18, fontWeight: 700 }}
+                                >
+                                  {card.title}
+                                </span>
+                                <span
+                                  style={{
+                                    display: 'block',
+                                    opacity: 0.72,
+                                    color:
+                                      card.key === 'warp' && routing.warp && routing.warpActive
+                                        ? '#f59e0b'
+                                        : undefined,
+                                  }}
+                                >
+                                  {card.desc}
+                                </span>
+                              </span>
+                              <span style={{ fontSize: 18, opacity: 0.8 }}>
+                                {openCard === card.key ? '⌃' : '⌄'}
+                              </span>
+                            </button>
+
+                            {openCard === card.key && card.key === 'red' ? (
+                              <div style={{ marginTop: 16 }}>
+                                <Row gutter={[12, 12]}>
+                                  {(
+                                    [
+                                      ['ipv4', 'Solo IPv4', <WifiOutlined key="i" aria-hidden />],
+                                      ['ipv6', 'Solo IPv6', <ApiOutlined key="i" aria-hidden />],
+                                      ['dual', 'IPv4 + IPv6', <GlobalOutlined key="i" aria-hidden />],
+                                    ] as const
+                                  ).map(([value, label, icon]) => (
+                                    <Col xs={8} key={value}>
+                                      <button
+                                        type="button"
+                                        disabled={busy || !routing.enabled}
+                                        onClick={() => void onRouting({ network: value })}
+                                        style={{
+                                          width: '100%',
+                                          padding: '18px 6px',
+                                          borderRadius: 16,
+                                          cursor: 'pointer',
+                                          color: 'inherit',
+                                          background:
+                                            (routing.network ?? 'dual') === value
+                                              ? 'rgba(47,111,237,0.18)'
+                                              : 'rgba(128,140,160,0.10)',
+                                          border:
+                                            (routing.network ?? 'dual') === value
+                                              ? '2px solid #2f6fed'
+                                              : '1px solid rgba(128,140,160,0.35)',
+                                        }}
+                                      >
+                                        <span style={{ display: 'block', fontSize: 24 }}>
+                                          {icon}
+                                        </span>
+                                        <strong>{label}</strong>
+                                      </button>
+                                    </Col>
+                                  ))}
+                                </Row>
+                                <Typography.Text
+                                  strong
+                                  style={{ display: 'block', margin: '16px 0 8px' }}
+                                >
+                                  ESTRATEGIA DE DOMINIO
+                                </Typography.Text>
+                                <Select
+                                  style={{ width: '100%' }}
+                                  size="large"
+                                  disabled={busy || !routing.enabled}
+                                  value={routing.domainStrategy ?? 'IPIfNonMatch'}
+                                  onChange={(v) => void onRouting({ domainStrategy: v })}
+                                  options={[
+                                    {
+                                      value: 'IPIfNonMatch',
+                                      label: 'IPIfNonMatch (recomendado)',
+                                    },
+                                    { value: 'IPOnDemand', label: 'IPOnDemand' },
+                                    { value: 'AsIs', label: 'AsIs' },
+                                  ]}
+                                />
+                              </div>
+                            ) : null}
+
+                            {openCard === card.key && card.key === 'dns' ? (
+                              <div style={{ marginTop: 16 }}>
+                                <Row gutter={[12, 12]}>
+                                  {Object.entries(DNS_PRESETS).map(([key, preset]) => (
+                                    <Col xs={12} sm={8} key={key}>
+                                      <button
+                                        type="button"
+                                        disabled={busy || !routing.enabled}
+                                        onClick={() => void onDnsPreset(key)}
+                                        style={{
+                                          width: '100%',
+                                          padding: '14px 12px',
+                                          borderRadius: 16,
+                                          cursor: 'pointer',
+                                          color: 'inherit',
+                                          textAlign: 'left',
+                                          background:
+                                            routing.dnsPreset === key
+                                              ? 'rgba(15,157,118,0.16)'
+                                              : 'rgba(128,140,160,0.10)',
+                                          border:
+                                            routing.dnsPreset === key
+                                              ? '2px solid #0f9d76'
+                                              : '1px solid rgba(128,140,160,0.35)',
+                                        }}
+                                      >
+                                        <CloudOutlined aria-hidden />{' '}
+                                        <strong>{preset.label}</strong>
+                                        <span style={{ display: 'block', opacity: 0.72 }}>
+                                          {preset.dns4_1}
+                                        </span>
+                                      </button>
+                                    </Col>
+                                  ))}
+                                </Row>
+                                {(
+                                  [
+                                    ['dns4_1', 'IPV4 PRIMARIO'],
+                                    ['dns4_2', 'IPV4 SECUNDARIO'],
+                                    ['dns6_1', 'IPV6 PRIMARIO'],
+                                    ['dns6_2', 'IPV6 SECUNDARIO'],
+                                  ] as const
+                                ).map(([field, label]) => (
+                                  <div key={field} style={{ marginTop: 14 }}>
+                                    <Typography.Text strong>
+                                      <GlobalOutlined aria-hidden /> {label}
+                                    </Typography.Text>
+                                    <Input
+                                      size="large"
+                                      style={{ marginTop: 6, borderRadius: 14 }}
+                                      value={dnsFields[field]}
+                                      disabled={!routing.enabled}
+                                      onChange={(e) => {
+                                        dnsDirtyRef.current = true;
+                                        setDnsFields((prev) => ({
+                                          ...prev,
+                                          [field]: e.target.value,
+                                        }));
+                                        setRouting((prev) =>
+                                          prev ? { ...prev, dnsPreset: 'custom' } : prev,
+                                        );
+                                      }}
+                                    />
+                                  </div>
+                                ))}
+                                <div
+                                  style={{
+                                    marginTop: 16,
+                                    padding: '14px 16px',
+                                    borderRadius: 16,
+                                    background: 'rgba(128,140,160,0.10)',
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    gap: 12,
+                                  }}
+                                >
+                                  <span>
+                                    <strong>⚡ Fake DNS Boost</strong>
+                                    <span style={{ display: 'block', opacity: 0.72 }}>
+                                      DoH y caché extendida
+                                    </span>
+                                  </span>
+                                  <Switch
+                                    checked={!!routing.fakeDns}
+                                    loading={busy}
+                                    disabled={!routing.enabled}
+                                    onChange={(v) => void onRouting({ fakeDns: v })}
+                                  />
+                                </div>
+                                <Button
+                                  type="primary"
+                                  size="large"
+                                  block
+                                  style={{ marginTop: 14, borderRadius: 14 }}
+                                  icon={<SaveOutlined aria-hidden />}
+                                  loading={busy}
+                                  disabled={!routing.enabled}
+                                  onClick={() => void onSaveDns()}
+                                >
+                                  Guardar DNS
+                                </Button>
+                              </div>
+                            ) : null}
+
+                            {openCard === card.key && card.key === 'warp' ? (
+                              <div style={{ marginTop: 16 }}>
+                                <div
+                                  style={{
+                                    padding: '16px',
+                                    borderRadius: 16,
+                                    background: 'rgba(128,140,160,0.10)',
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    gap: 12,
+                                  }}
+                                >
+                                  <span>
+                                    <strong style={{ fontSize: 17 }}>
+                                      Enrutar todo por WARP
+                                    </strong>
+                                    <span style={{ display: 'block', opacity: 0.72 }}>
+                                      Todo el tráfico de Internet por Cloudflare; redes
+                                      privadas siguen directas
+                                    </span>
+                                  </span>
+                                  <Switch
+                                    checked={!!routing.warp}
+                                    loading={busy}
+                                    disabled={!routing.enabled}
+                                    onChange={(v) => void onRouting({ warp: v })}
+                                  />
+                                </div>
+                                <Button
+                                  size="large"
+                                  block
+                                  style={{ marginTop: 14, borderRadius: 14 }}
+                                  icon={<ReloadOutlined aria-hidden />}
+                                  loading={busy}
+                                  disabled={!routing.enabled}
+                                  onClick={() =>
+                                    void act('/panel/api/sshws/warp-refresh', {})
+                                  }
+                                >
+                                  Actualizar ruta WARP
+                                </Button>
+                              </div>
+                            ) : null}
+
+                            {openCard === card.key && card.key === 'filtros' ? (
+                              <div style={{ marginTop: 8 }}>
+                                {(
+                                  [
+                                    [
+                                      'ads',
+                                      'Bloqueo de anuncios',
+                                      `Anuncios, rastreo y telemetría (${(routing.adsDomains ?? 0).toLocaleString()} dominios)`,
+                                      <StopOutlined key="i" aria-hidden />,
+                                      '#e5484d',
+                                    ],
+                                    [
+                                      'trackers',
+                                      'Bloquear rastreadores',
+                                      `Rastreadores públicos (${(routing.trackersDomains ?? 0).toLocaleString()} dominios)`,
+                                      <GlobalOutlined key="i" aria-hidden />,
+                                      '#d9a406',
+                                    ],
+                                    [
+                                      'adult',
+                                      'Bloquear adulto',
+                                      `Contenido adulto (${(routing.adultDomains ?? 0).toLocaleString()} dominios)`,
+                                      <StopOutlined key="i" aria-hidden />,
+                                      '#d94f8e',
+                                    ],
+                                    [
+                                      'malware',
+                                      'Bloquear malware',
+                                      `Dominios maliciosos URLhaus (${(routing.malwareDomains ?? 0).toLocaleString()} dominios)`,
+                                      <SafetyCertificateOutlined key="i" aria-hidden />,
+                                      '#e5484d',
+                                    ],
+                                    [
+                                      'hcaptcha',
+                                      'Bypass hCaptcha',
+                                      'Enruta hcaptcha.com directo, también con WARP activo',
+                                      <SafetyCertificateOutlined key="i" aria-hidden />,
+                                      '#0f9d76',
+                                    ],
+                                    [
+                                      'p2p',
+                                      'Bloquear BitTorrent',
+                                      'P2P',
+                                      <DownloadOutlined key="i" aria-hidden />,
+                                      '#2f6fed',
+                                    ],
+                                    [
+                                      'social',
+                                      'Bloquear redes sociales',
+                                      'Facebook, Instagram, TikTok, X, WhatsApp, Telegram…',
+                                      <GlobalOutlined key="i" aria-hidden />,
+                                      '#8b5cf6',
+                                    ],
+                                    [
+                                      'streaming',
+                                      'Bloquear streaming',
+                                      'Netflix, YouTube, Twitch, Spotify…',
+                                      <ThunderboltOutlined key="i" aria-hidden />,
+                                      '#d97a16',
+                                    ],
+                                    [
+                                      'private',
+                                      'Permitir red local (router)',
+                                      'Las redes privadas siguen directas',
+                                      <WifiOutlined key="i" aria-hidden />,
+                                      '#0f9d76',
+                                    ],
+                                  ] as const
+                                ).map(([key, label, desc, icon, color]) => (
+                                  <div
+                                    key={key}
+                                    style={{
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      gap: 14,
+                                      padding: '14px 2px',
+                                      borderBottom: '1px solid rgba(128,140,160,0.18)',
+                                    }}
+                                  >
+                                    <span
+                                      style={{
+                                        width: 44,
+                                        height: 44,
+                                        borderRadius: 13,
+                                        display: 'grid',
+                                        placeItems: 'center',
+                                        fontSize: 20,
+                                        color,
+                                        background: `${color}26`,
+                                        flexShrink: 0,
+                                      }}
+                                    >
+                                      {icon}
+                                    </span>
+                                    <span style={{ flex: 1, minWidth: 0 }}>
+                                      <strong style={{ display: 'block', fontSize: 16 }}>
+                                        {label}
+                                      </strong>
+                                      <span style={{ opacity: 0.72 }}>{desc}</span>
+                                    </span>
+                                    <Switch
+                                      checked={!!routing[key]}
+                                      loading={busy}
+                                      disabled={!routing.enabled}
+                                      onChange={(v) =>
+                                        void onRouting({ [key]: v } as Partial<SshWsRouting>)
+                                      }
+                                    />
+                                  </div>
+                                ))}
+                              </div>
+                            ) : null}
+
+                            {openCard === card.key && card.key === 'reglas' ? (
+                              <div style={{ marginTop: 16 }}>
+                                <Space wrap>
+                                  <Button
+                                    size="large"
+                                    style={{ borderRadius: 14 }}
+                                    icon={<DownloadOutlined aria-hidden />}
+                                    onClick={exportRules}
+                                  >
+                                    Exportar
+                                  </Button>
+                                  <Button
+                                    size="large"
+                                    style={{ borderRadius: 14 }}
+                                    icon={<UploadOutlined aria-hidden />}
+                                    onClick={() => importRef.current?.click()}
+                                  >
+                                    Importar
+                                  </Button>
+                                  <input
+                                    ref={importRef}
+                                    type="file"
+                                    accept="application/json"
+                                    style={{ display: 'none' }}
+                                    onChange={(e) => {
+                                      const file = e.target.files?.[0];
+                                      if (file) void importRules(file);
+                                      e.target.value = '';
+                                    }}
+                                  />
+                                </Space>
+                                <div style={{ textAlign: 'right', marginTop: 12 }}>
+                                  <Button
+                                    type="primary"
+                                    size="large"
+                                    style={{ borderRadius: 14 }}
+                                    icon={<PlusOutlined aria-hidden />}
+                                    disabled={!routing.enabled}
+                                    onClick={() => {
+                                      visualDirtyRef.current = true;
+                                      setVisualRules((prev) => [
+                                        ...prev,
+                                        {
+                                          id: `regla-${Date.now()}`,
+                                          name: '',
+                                          destination: '',
+                                          output: 'block',
+                                          enabled: true,
+                                        },
+                                      ]);
+                                    }}
+                                  >
+                                    Nueva regla
+                                  </Button>
+                                </div>
+                                {visualRules.length === 0 ? (
+                                  <div style={{ textAlign: 'center', padding: '28px 8px' }}>
+                                    <ApiOutlined
+                                      aria-hidden
+                                      style={{ fontSize: 44, opacity: 0.55 }}
+                                    />
+                                    <Typography.Title level={5} style={{ marginTop: 10 }}>
+                                      Sin reglas todavía
+                                    </Typography.Title>
+                                    <Typography.Text type="secondary">
+                                      Crea una regla con varios criterios y salidas.
+                                    </Typography.Text>
+                                  </div>
+                                ) : (
+                                  visualRules.map((rule, idx) => (
+                                    <div
+                                      key={rule.id}
+                                      style={{
+                                        marginTop: 12,
+                                        padding: 14,
+                                        borderRadius: 16,
+                                        background: 'rgba(128,140,160,0.10)',
+                                      }}
+                                    >
+                                      <Row gutter={[10, 10]}>
+                                        <Col xs={24} sm={8}>
+                                          <Input
+                                            placeholder="Nombre (ej. Netflix directo)"
+                                            value={rule.name}
+                                            onChange={(e) =>
+                                              editVisualRule(idx, { name: e.target.value })
+                                            }
+                                          />
+                                        </Col>
+                                        <Col xs={24} sm={8}>
+                                          <Input
+                                            placeholder="Destino: dominio, IP/CIDR o port:443"
+                                            value={rule.destination}
+                                            onChange={(e) =>
+                                              editVisualRule(idx, {
+                                                destination: e.target.value,
+                                              })
+                                            }
+                                          />
+                                        </Col>
+                                        <Col xs={14} sm={5}>
+                                          <Select
+                                            style={{ width: '100%' }}
+                                            value={rule.output}
+                                            onChange={(v) =>
+                                              editVisualRule(idx, {
+                                                output: v as SshWsVisualRule['output'],
+                                              })
+                                            }
+                                            options={[
+                                              { value: 'direct', label: 'Directo' },
+                                              { value: 'warp', label: 'WARP' },
+                                              { value: 'block', label: 'Bloquear' },
+                                            ]}
+                                          />
+                                        </Col>
+                                        <Col xs={10} sm={3}>
+                                          <Space>
+                                            <Switch
+                                              checked={rule.enabled}
+                                              onChange={(v) =>
+                                                editVisualRule(idx, { enabled: v })
+                                              }
+                                            />
+                                            <Button
+                                              danger
+                                              icon={<DeleteOutlined aria-hidden />}
+                                              onClick={() => {
+                                                visualDirtyRef.current = true;
+                                                setVisualRules((prev) =>
+                                                  prev.filter((_, i) => i !== idx),
+                                                );
+                                              }}
+                                            />
+                                          </Space>
+                                        </Col>
+                                      </Row>
+                                    </div>
+                                  ))
+                                )}
+                                <Button
+                                  type="primary"
+                                  size="large"
+                                  block
+                                  style={{ marginTop: 14, borderRadius: 14 }}
+                                  icon={<SaveOutlined aria-hidden />}
+                                  loading={busy}
+                                  disabled={!routing.enabled}
+                                  onClick={() => void onSaveVisualRules()}
+                                >
+                                  Guardar reglas
+                                </Button>
+                                <Typography.Text
+                                  strong
+                                  style={{ display: 'block', margin: '18px 0 8px' }}
+                                >
+                                  Reglas por texto
+                                </Typography.Text>
+                                <Input.TextArea
+                                  value={rules}
+                                  onChange={(e) => {
+                                    setRules(e.target.value);
+                                    rulesDirtyRef.current = true;
+                                    setRulesDirty(true);
+                                  }}
+                                  rows={4}
+                                  maxLength={20000}
+                                  showCount
+                                  placeholder={'ejemplo.com\n!permitido.com'}
+                                />
+                                <Space wrap style={{ marginTop: 10 }}>
+                                  <Button
+                                    icon={<SaveOutlined aria-hidden />}
+                                    loading={busy}
+                                    disabled={!rulesDirty}
+                                    onClick={() => void onSaveRules()}
+                                  >
+                                    Guardar texto
+                                  </Button>
+                                  <Typography.Text type="secondary">
+                                    Una por línea: dominio o IP/CIDR para bloquear,
+                                    !dominio para permitir
+                                  </Typography.Text>
+                                </Space>
+                              </div>
+                            ) : null}
+                          </div>
+                        ))}
+                      </div>
                     ) : null}
                   </Card>
                 </Col>

@@ -63,6 +63,8 @@ func (a *SshWsController) initRouter(g *gin.RouterGroup) {
 	g.POST("/banner", a.banner)
 	g.POST("/routing", a.routing)
 	g.POST("/routing-rules", a.routingRules)
+	g.POST("/routing-rules-json", a.routingRulesJSON)
+	g.POST("/warp-refresh", a.warpRefresh)
 	g.POST("/port", a.port)
 	g.POST("/toggle", a.toggle)
 	g.POST("/sync-v2", a.syncV2)
@@ -108,22 +110,47 @@ type sshWsRequest struct {
 	Routing  *sshWsRoutingReq `json:"routing"`
 	Rules    *string  `json:"rules" form:"rules"`
 	// Enrutamiento plano (el panel manda form-encoded):
-	Ads       *bool `json:"ads" form:"ads"`
-	Adult     *bool `json:"adult" form:"adult"`
-	Social    *bool `json:"social" form:"social"`
-	Streaming *bool `json:"streaming" form:"streaming"`
-	P2p       *bool `json:"p2p" form:"p2p"`
-	Private   *bool `json:"private" form:"private"`
+	Ads            *bool   `json:"ads" form:"ads"`
+	Trackers       *bool   `json:"trackers" form:"trackers"`
+	Adult          *bool   `json:"adult" form:"adult"`
+	Malware        *bool   `json:"malware" form:"malware"`
+	Hcaptcha       *bool   `json:"hcaptcha" form:"hcaptcha"`
+	Social         *bool   `json:"social" form:"social"`
+	Streaming      *bool   `json:"streaming" form:"streaming"`
+	P2p            *bool   `json:"p2p" form:"p2p"`
+	Private        *bool   `json:"private" form:"private"`
+	Warp           *bool   `json:"warp" form:"warp"`
+	FakeDns        *bool   `json:"fakeDns" form:"fakeDns"`
+	Network        *string `json:"network" form:"network"`
+	DomainStrategy *string `json:"domainStrategy" form:"domainStrategy"`
+	DnsPreset      *string `json:"dnsPreset" form:"dnsPreset"`
+	Dns41          *string `json:"dns4_1" form:"dns4_1"`
+	Dns42          *string `json:"dns4_2" form:"dns4_2"`
+	Dns61          *string `json:"dns6_1" form:"dns6_1"`
+	Dns62          *string `json:"dns6_2" form:"dns6_2"`
+	RulesJSON      *string `json:"rulesJson" form:"rulesJson"`
 }
 
 type sshWsRoutingReq struct {
-	Enabled   *bool `json:"enabled"`
-	Ads       *bool `json:"ads"`
-	Adult     *bool `json:"adult"`
-	Social    *bool `json:"social"`
-	Streaming *bool `json:"streaming"`
-	P2p       *bool `json:"p2p"`
-	Private   *bool `json:"private"`
+	Enabled        *bool   `json:"enabled"`
+	Ads            *bool   `json:"ads"`
+	Trackers       *bool   `json:"trackers"`
+	Adult          *bool   `json:"adult"`
+	Malware        *bool   `json:"malware"`
+	Hcaptcha       *bool   `json:"hcaptcha"`
+	Social         *bool   `json:"social"`
+	Streaming      *bool   `json:"streaming"`
+	P2p            *bool   `json:"p2p"`
+	Private        *bool   `json:"private"`
+	Warp           *bool   `json:"warp"`
+	FakeDns        *bool   `json:"fakeDns"`
+	Network        *string `json:"network"`
+	DomainStrategy *string `json:"domainStrategy"`
+	DnsPreset      *string `json:"dnsPreset"`
+	Dns41          *string `json:"dns4_1"`
+	Dns42          *string `json:"dns4_2"`
+	Dns61          *string `json:"dns6_1"`
+	Dns62          *string `json:"dns6_2"`
 }
 
 type sshWsPortState struct {
@@ -414,8 +441,8 @@ func sshWsBanner() string {
 // /var/lib/ssh-ws/routing-stats.json. Se cambia con sshws routing-set /
 // routing-rules-set y el servicio recarga solo al cambiar los archivos.
 var sshWsRoutingCountsCache struct {
-	adsMtime, adultMtime time.Time
-	ads, adult           int
+	adsMtime, adultMtime, trackersMtime, malwareMtime time.Time
+	ads, adult, trackers, malware                     int
 }
 
 func sshWsCountLines(path string, cachedMtime *time.Time, cached *int) int {
@@ -455,20 +482,47 @@ func sshWsRoutingState() gin.H {
 		}
 		return def
 	}
+	str := func(key, def string) string {
+		if v, ok := cfg[key]; ok && v != "" {
+			return v
+		}
+		return def
+	}
 	rules := ""
 	if data, err := os.ReadFile("/etc/ssh-ws-routing-rules.txt"); err == nil {
 		rules = strings.TrimRight(string(data), "\n")
 	}
-	var allowed, blocked int64
+	visualRules := []gin.H{}
+	if data, err := os.ReadFile("/etc/ssh-ws-routing-rules.json"); err == nil {
+		var parsed []struct {
+			ID          string `json:"id"`
+			Name        string `json:"name"`
+			Destination string `json:"destination"`
+			Output      string `json:"output"`
+			Enabled     bool   `json:"enabled"`
+		}
+		if json.Unmarshal(data, &parsed) == nil {
+			for _, r := range parsed {
+				visualRules = append(visualRules, gin.H{
+					"id": r.ID, "name": r.Name, "destination": r.Destination,
+					"output": r.Output, "enabled": r.Enabled,
+				})
+			}
+		}
+	}
+	var allowed, blocked, warpCount, directCount int64
 	lastBlocked := []string{}
 	if data, err := os.ReadFile("/var/lib/ssh-ws/routing-stats.json"); err == nil {
 		var stats struct {
 			Allowed     int64    `json:"allowed"`
 			Blocked     int64    `json:"blocked"`
+			Warp        int64    `json:"warp"`
+			Direct      int64    `json:"direct"`
 			LastBlocked []string `json:"last_blocked"`
 		}
 		if json.Unmarshal(data, &stats) == nil {
 			allowed, blocked = stats.Allowed, stats.Blocked
+			warpCount, directCount = stats.Warp, stats.Direct
 			if stats.LastBlocked != nil {
 				lastBlocked = stats.LastBlocked
 			}
@@ -479,21 +533,44 @@ func sshWsRoutingState() gin.H {
 		active = true
 		_ = conn.Close()
 	}
+	warpActive := false
+	if conn, err := net.DialTimeout("tcp", "127.0.0.1:18090", 300*time.Millisecond); err == nil {
+		warpActive = true
+		_ = conn.Close()
+	}
 	return gin.H{
-		"enabled":      on("enabled", true),
-		"ads":          on("ads", true),
-		"adult":        on("adult", false),
-		"social":       on("social", false),
-		"streaming":    on("streaming", false),
-		"p2p":          on("p2p", false),
-		"private":      on("private", true),
-		"active":       active,
-		"adsDomains":   sshWsCountLines("/var/lib/ssh-ws/lists/ads.txt", &sshWsRoutingCountsCache.adsMtime, &sshWsRoutingCountsCache.ads),
-		"adultDomains": sshWsCountLines("/var/lib/ssh-ws/lists/adult.txt", &sshWsRoutingCountsCache.adultMtime, &sshWsRoutingCountsCache.adult),
-		"allowed":      allowed,
-		"blocked":      blocked,
-		"lastBlocked":  lastBlocked,
-		"rules":        rules,
+		"enabled":        on("enabled", true),
+		"network":        str("network", "dual"),
+		"domainStrategy": str("domainStrategy", "IPIfNonMatch"),
+		"dnsPreset":      str("dnsPreset", "cloudflare"),
+		"dns4_1":         str("dns4_1", "1.1.1.1"),
+		"dns4_2":         str("dns4_2", "8.8.8.8"),
+		"dns6_1":         str("dns6_1", "2606:4700:4700::1111"),
+		"dns6_2":         str("dns6_2", "2001:4860:4860::8888"),
+		"fakeDns":        on("fakeDns", false),
+		"warp":           on("warp", true),
+		"warpActive":     warpActive,
+		"ads":            on("ads", true),
+		"trackers":       on("trackers", false),
+		"adult":          on("adult", false),
+		"malware":        on("malware", false),
+		"hcaptcha":       on("hcaptcha", false),
+		"social":         on("social", false),
+		"streaming":      on("streaming", false),
+		"p2p":            on("p2p", false),
+		"private":        on("private", true),
+		"active":         active,
+		"adsDomains":      sshWsCountLines("/var/lib/ssh-ws/lists/ads.txt", &sshWsRoutingCountsCache.adsMtime, &sshWsRoutingCountsCache.ads),
+		"trackersDomains": sshWsCountLines("/var/lib/ssh-ws/lists/trackers.txt", &sshWsRoutingCountsCache.trackersMtime, &sshWsRoutingCountsCache.trackers),
+		"adultDomains":    sshWsCountLines("/var/lib/ssh-ws/lists/adult.txt", &sshWsRoutingCountsCache.adultMtime, &sshWsRoutingCountsCache.adult),
+		"malwareDomains":  sshWsCountLines("/var/lib/ssh-ws/lists/malware.txt", &sshWsRoutingCountsCache.malwareMtime, &sshWsRoutingCountsCache.malware),
+		"allowed":         allowed,
+		"blocked":         blocked,
+		"warpCount":       warpCount,
+		"directCount":     directCount,
+		"lastBlocked":     lastBlocked,
+		"rules":           rules,
+		"visualRules":     visualRules,
 	}
 }
 
@@ -1209,15 +1286,36 @@ func (a *SshWsController) banner(c *gin.Context) {
 	jsonMsgObj(c, msg, gin.H{"banner": sshWsBanner()}, nil)
 }
 
-// routing guarda los interruptores de enrutamiento SSH desde el panel.
+// routing guarda el enrutamiento SSH desde el panel: tipo de red, DNS,
+// Fake DNS, WARP global y filtros de contenido.
 func (a *SshWsController) routing(c *gin.Context) {
 	req := sshWsBind(c)
 	if req.Routing == nil {
-		// Forma plana form-encoded del panel.
 		req.Routing = &sshWsRoutingReq{
-			Enabled: req.Enabled, Ads: req.Ads, Adult: req.Adult,
+			Enabled: req.Enabled, Ads: req.Ads, Trackers: req.Trackers,
+			Adult: req.Adult, Malware: req.Malware, Hcaptcha: req.Hcaptcha,
 			Social: req.Social, Streaming: req.Streaming,
-			P2p: req.P2p, Private: req.Private,
+			P2p: req.P2p, Private: req.Private, Warp: req.Warp,
+			FakeDns: req.FakeDns, Network: req.Network,
+			DomainStrategy: req.DomainStrategy, DnsPreset: req.DnsPreset,
+			Dns41: req.Dns41, Dns42: req.Dns42, Dns61: req.Dns61, Dns62: req.Dns62,
+		}
+	}
+	r := req.Routing
+	// Validar DNS: deben ser IPs validas de su familia.
+	for _, f := range []struct {
+		v    *string
+		ipv6 bool
+		name string
+	}{{r.Dns41, false, "IPv4 primario"}, {r.Dns42, false, "IPv4 secundario"},
+		{r.Dns61, true, "IPv6 primario"}, {r.Dns62, true, "IPv6 secundario"}} {
+		if f.v != nil && *f.v != "" {
+			ip := net.ParseIP(strings.TrimSpace(*f.v))
+			if ip == nil || (f.ipv6 && !strings.Contains(*f.v, ":")) ||
+				(!f.ipv6 && strings.Contains(*f.v, ":")) {
+				jsonMsg(c, "DNS invalido: "+f.name, errors.New("invalid dns"))
+				return
+			}
 		}
 	}
 	if !sshWsHelper(c) {
@@ -1233,13 +1331,30 @@ func (a *SshWsController) routing(c *gin.Context) {
 			args = append(args, key+"="+val)
 		}
 	}
-	add("enabled", req.Routing.Enabled)
-	add("ads", req.Routing.Ads)
-	add("adult", req.Routing.Adult)
-	add("social", req.Routing.Social)
-	add("streaming", req.Routing.Streaming)
-	add("p2p", req.Routing.P2p)
-	add("private", req.Routing.Private)
+	addStr := func(key string, v *string) {
+		if v != nil && strings.TrimSpace(*v) != "" {
+			args = append(args, key+"="+strings.TrimSpace(*v))
+		}
+	}
+	add("enabled", r.Enabled)
+	add("ads", r.Ads)
+	add("trackers", r.Trackers)
+	add("adult", r.Adult)
+	add("malware", r.Malware)
+	add("hcaptcha", r.Hcaptcha)
+	add("social", r.Social)
+	add("streaming", r.Streaming)
+	add("p2p", r.P2p)
+	add("private", r.Private)
+	add("warp", r.Warp)
+	add("fakeDns", r.FakeDns)
+	addStr("network", r.Network)
+	addStr("domainStrategy", r.DomainStrategy)
+	addStr("dnsPreset", r.DnsPreset)
+	addStr("dns4_1", r.Dns41)
+	addStr("dns4_2", r.Dns42)
+	addStr("dns6_1", r.Dns61)
+	addStr("dns6_2", r.Dns62)
 	if len(args) == 1 {
 		jsonMsg(c, "Sin cambios", errors.New("no routing fields"))
 		return
@@ -1249,6 +1364,75 @@ func (a *SshWsController) routing(c *gin.Context) {
 		return
 	}
 	jsonMsgObj(c, "Enrutamiento guardado", gin.H{"routing": sshWsRoutingState()}, nil)
+}
+
+// warpRefresh reinicia la ruta WARP y devuelve el trace de Cloudflare.
+func (a *SshWsController) warpRefresh(c *gin.Context) {
+	if !sshWsHelper(c) {
+		return
+	}
+	if err := sshWsRun("", "/usr/local/bin/sshws", "warp-refresh"); err != nil {
+		jsonMsg(c, "No se pudo actualizar la ruta WARP", err)
+		return
+	}
+	jsonMsgObj(c, "Ruta WARP actualizada", gin.H{"routing": sshWsRoutingState()}, nil)
+}
+
+// routingRulesJSON guarda las reglas visuales: destino -> salida
+// (direct / warp / block), en orden de prioridad.
+func (a *SshWsController) routingRulesJSON(c *gin.Context) {
+	req := sshWsBind(c)
+	if req.RulesJSON == nil {
+		jsonMsg(c, "Faltan las reglas", errors.New("missing rules"))
+		return
+	}
+	var parsed []struct {
+		ID          string `json:"id"`
+		Name        string `json:"name"`
+		Destination string `json:"destination"`
+		Output      string `json:"output"`
+		Enabled     bool   `json:"enabled"`
+	}
+	if err := json.Unmarshal([]byte(*req.RulesJSON), &parsed); err != nil {
+		jsonMsg(c, "Reglas invalidas", err)
+		return
+	}
+	if len(parsed) > 200 {
+		jsonMsg(c, "Demasiadas reglas (maximo 200)", errors.New("too many rules"))
+		return
+	}
+	for _, r := range parsed {
+		dest := strings.TrimSpace(strings.ToLower(r.Destination))
+		if dest == "" || len(dest) > 253 {
+			jsonMsg(c, "Destino invalido: "+r.Destination, errors.New("invalid destination"))
+			return
+		}
+		if r.Output != "direct" && r.Output != "warp" && r.Output != "block" {
+			jsonMsg(c, "Salida invalida: "+r.Output, errors.New("invalid output"))
+			return
+		}
+		if strings.HasPrefix(dest, "port:") {
+			n, err := strconv.Atoi(dest[5:])
+			if err != nil || n < 1 || n > 65535 {
+				jsonMsg(c, "Puerto invalido: "+r.Destination, errors.New("invalid port"))
+				return
+			}
+			continue
+		}
+		if !sshWsRuleRe.MatchString(dest) {
+			jsonMsg(c, "Destino invalido: "+r.Destination+" (dominio, IP/CIDR o port:443)", errors.New("invalid destination"))
+			return
+		}
+	}
+	clean, _ := json.Marshal(parsed)
+	if !sshWsHelper(c) {
+		return
+	}
+	if err := sshWsRun(string(clean)+"\n", "/usr/local/bin/sshws", "routing-rules-json-set"); err != nil {
+		jsonMsg(c, "No se pudieron guardar las reglas", err)
+		return
+	}
+	jsonMsgObj(c, "Reglas guardadas", gin.H{"routing": sshWsRoutingState()}, nil)
 }
 
 var sshWsRuleRe = regexp.MustCompile(`^!?([a-z0-9_-]+(\.[a-z0-9_-]+)+|\d{1,3}(\.\d{1,3}){3}(/\d{1,2})?|[0-9a-f:]+(/\d{1,3})?)$`)
