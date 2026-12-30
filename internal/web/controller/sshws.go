@@ -628,14 +628,21 @@ func (a *SshWsController) edit(c *gin.Context) {
 	// Renombrar primero; si esta conectado hay que cortar sus sesiones,
 	// porque usermod no renombra un usuario en uso.
 	if newName != req.Username {
+		// Quitar el limite del nombre viejo ANTES de renombrar: el
+		// comando sshws solo acepta usuarios que existen.
+		if currentSpeed > 0 {
+			_ = sshWsSetSpeed(req.Username, 0)
+		}
 		_ = sshWsRun("", "pkill", "-u", req.Username)
 		time.Sleep(time.Second)
 		if err := sshWsRun("", "usermod", "-l", newName, req.Username); err != nil {
+			if currentSpeed > 0 {
+				_ = sshWsSetSpeed(req.Username, currentSpeed)
+			}
 			jsonMsg(c, "No se pudo renombrar el usuario", err)
 			return
 		}
-		if currentSpeed > 0 {
-			_ = sshWsSetSpeed(req.Username, 0)
+		if currentSpeed > 0 && !speedChanged {
 			_ = sshWsSetSpeed(newName, currentSpeed)
 		}
 	}
