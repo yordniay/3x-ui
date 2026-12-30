@@ -247,15 +247,13 @@ export default function SshWsPage() {
     const next = { ...routing, [key]: value };
     setRouting(next);
     await act('/panel/api/sshws/routing', {
-      routing: {
-        enabled: next.enabled,
-        ads: next.ads,
-        adult: next.adult,
-        social: next.social,
-        streaming: next.streaming,
-        p2p: next.p2p,
-        private: next.private,
-      },
+      enabled: next.enabled,
+      ads: next.ads,
+      adult: next.adult,
+      social: next.social,
+      streaming: next.streaming,
+      p2p: next.p2p,
+      private: next.private,
     });
   };
 

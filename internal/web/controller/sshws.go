@@ -107,6 +107,13 @@ type sshWsRequest struct {
 	Banner   *string  `json:"banner" form:"banner"`
 	Routing  *sshWsRoutingReq `json:"routing"`
 	Rules    *string  `json:"rules" form:"rules"`
+	// Enrutamiento plano (el panel manda form-encoded):
+	Ads       *bool `json:"ads" form:"ads"`
+	Adult     *bool `json:"adult" form:"adult"`
+	Social    *bool `json:"social" form:"social"`
+	Streaming *bool `json:"streaming" form:"streaming"`
+	P2p       *bool `json:"p2p" form:"p2p"`
+	Private   *bool `json:"private" form:"private"`
 }
 
 type sshWsRoutingReq struct {
@@ -1206,8 +1213,12 @@ func (a *SshWsController) banner(c *gin.Context) {
 func (a *SshWsController) routing(c *gin.Context) {
 	req := sshWsBind(c)
 	if req.Routing == nil {
-		jsonMsg(c, "Falta el enrutamiento", errors.New("missing routing"))
-		return
+		// Forma plana form-encoded del panel.
+		req.Routing = &sshWsRoutingReq{
+			Enabled: req.Enabled, Ads: req.Ads, Adult: req.Adult,
+			Social: req.Social, Streaming: req.Streaming,
+			P2p: req.P2p, Private: req.Private,
+		}
 	}
 	if !sshWsHelper(c) {
 		return
