@@ -3,8 +3,11 @@ package controller
 // NET-SERVIC: gestión de usuarios VPN SSH WebSocket desde el panel.
 // Los usuarios son cuentas del sistema en el grupo "sshws", sin shell
 // (/bin/false), pensadas solo para túnel SSH. Los puertos WebSocket los
-// sirve el servicio ssh-ws del servidor (8080 con payload, 8880 sin
-// payload, 2087 TLS/WSS); este controlador solo administra las cuentas.
+// sirve el servicio ssh-ws del servidor: puerto principal manual
+// (directo al 22, encabezado 101, sin payload; 8080 por defecto),
+// 8880 sin payload y 2087 TLS/WSS. El puerto manual se cambia desde
+// el panel reutilizando el comando sshws del servidor, que valida,
+// reinicia ssh-ws, verifica el 101 y revierte si falla.
 // Solo acepta sesión del panel: ningún token de API puede crear usuarios SSH.
 
 import (
@@ -52,6 +55,7 @@ func (a *SshWsController) initRouter(g *gin.RouterGroup) {
 	g.POST("/block", a.block)
 	g.POST("/unblock", a.unblock)
 	g.POST("/delete", a.delete)
+	g.POST("/port", a.port)
 }
 
 // requirePanelSession: crear cuentas SSH es demasiado sensible para tokens
@@ -77,12 +81,13 @@ type sshWsRequest struct {
 	Username string `json:"username" form:"username"`
 	Days     int    `json:"days" form:"days"`
 	Password string `json:"password" form:"password"`
+	Port     int    `json:"port" form:"port"`
 }
 
 func sshWsBind(c *gin.Context) sshWsRequest {
 	var req sshWsRequest
 	_ = c.ShouldBind(&req)
-	if req.Username == "" {
+	if req.Username == "" && req.Port == 0 {
 		_ = c.ShouldBindJSON(&req)
 	}
 	req.Username = strings.TrimSpace(strings.ToLower(req.Username))
@@ -289,6 +294,32 @@ func sshWsHost(c *gin.Context) string {
 	return host
 }
 
+
+// sshWsCurrentPort lee el puerto principal manual de /etc/ssh-ws.conf
+// (PORT=...); si no existe o es inválido, el defecto es 8080.
+func sshWsCurrentPort() int {
+	data, err := os.ReadFile("/etc/ssh-ws.conf")
+	if err == nil {
+		port := 0
+		for _, line := range strings.Split(string(data), "\n") {
+			line = strings.TrimSpace(line)
+			if strings.HasPrefix(line, "PORT=") {
+				if n, err := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(line, "PORT="))); err == nil {
+					port = n
+				}
+			}
+		}
+		if port >= 1 && port <= 65535 {
+			return port
+		}
+	}
+	return 8080
+}
+
+func sshWsPortsText() string {
+	return fmt.Sprintf("%d manual (directo al 22, encabezado 101, sin payload) | 8880 sin payload | 2087 TLS (WSS)", sshWsCurrentPort())
+}
+
 func sshWsInfo(c *gin.Context, username, password, expiry string) gin.H {
 	host := sshWsHost(c)
 	return gin.H{
@@ -296,8 +327,9 @@ func sshWsInfo(c *gin.Context, username, password, expiry string) gin.H {
 		"password": password,
 		"expiry":   expiry,
 		"host":     host,
-		"ports":    "8080 con payload | 8880 sin payload | 2087 TLS (WSS)",
-		"payload":  "GET / HTTP/1.1[crlf]Host: " + host + "[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf][crlf]",
+		"port":     sshWsCurrentPort(),
+		"ports":    sshWsPortsText(),
+		"payload":  "",
 	}
 }
 
@@ -310,8 +342,9 @@ func (a *SshWsController) list(c *gin.Context) {
 	jsonObj(c, gin.H{
 		"users":   users,
 		"host":    sshWsHost(c),
-		"ports":   "8080 con payload | 8880 sin payload | 2087 TLS (WSS)",
-		"payload": "GET / HTTP/1.1[crlf]Host: " + sshWsHost(c) + "[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf][crlf]",
+		"port":    sshWsCurrentPort(),
+		"ports":   sshWsPortsText(),
+		"payload": "",
 	}, nil)
 }
 
@@ -462,4 +495,55 @@ func (a *SshWsController) delete(c *gin.Context) {
 		return
 	}
 	jsonMsg(c, "Usuario eliminado", nil)
+}
+
+// port cambia el puerto principal manual SSH Python desde el panel.
+// Reutiliza `sshws puerto <n>` del servidor: valida puertos reservados
+// y en uso, guarda /etc/ssh-ws.conf, reinicia ssh-ws, verifica el
+// encabezado 101 + banner SSH y revierte solo si falla.
+func (a *SshWsController) port(c *gin.Context) {
+	req := sshWsBind(c)
+	if req.Port < 1 || req.Port > 65535 {
+		jsonMsg(c, "Puerto inválido (1-65535)", errors.New("invalid port"))
+		return
+	}
+	switch req.Port {
+	case 22:
+		jsonMsg(c, "El 22 es el SSH directo, elige otro", errors.New("reserved port"))
+		return
+	case 80:
+		jsonMsg(c, "El 80 lo usa acme.sh para renovar el certificado, elige otro", errors.New("reserved port"))
+		return
+	case 443, 2096, 8443:
+		jsonMsg(c, "Ese puerto lo usa el panel/XHTTP, elige otro", errors.New("reserved port"))
+		return
+	case 2087, 8880:
+		jsonMsg(c, "Ese puerto ya es extra SSH-WS, elige otro", errors.New("reserved port"))
+		return
+	}
+	if req.Port == sshWsCurrentPort() {
+		jsonMsgObj(c, "Ya está en ese puerto", gin.H{
+			"port":    req.Port,
+			"ports":   sshWsPortsText(),
+			"payload": "",
+		}, nil)
+		return
+	}
+	if _, err := os.Stat("/usr/local/bin/sshws"); err != nil {
+		jsonMsg(c, "No está el comando sshws en el servidor; el servicio ssh-ws solo existe en la laptop del panel", err)
+		return
+	}
+	if err := sshWsRun("", "/usr/local/bin/sshws", "puerto", strconv.Itoa(req.Port)); err != nil {
+		jsonMsg(c, "No se pudo cambiar el puerto", err)
+		return
+	}
+	if got := sshWsCurrentPort(); got != req.Port {
+		jsonMsg(c, "El puerto no quedó aplicado", fmt.Errorf("port is %d", got))
+		return
+	}
+	jsonMsgObj(c, fmt.Sprintf("Puerto cambiado a %d (directo al 22, encabezado 101, sin payload)", req.Port), gin.H{
+		"port":    req.Port,
+		"ports":   sshWsPortsText(),
+		"payload": "",
+	}, nil)
 }

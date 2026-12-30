@@ -47,6 +47,7 @@ interface SshWsInfo {
   password: string;
   expiry: string;
   host: string;
+  port: number;
   ports: string;
   payload: string;
 }
@@ -54,6 +55,7 @@ interface SshWsInfo {
 interface SshWsList {
   users: SshWsUser[];
   host: string;
+  port: number;
   ports: string;
   payload: string;
 }
@@ -68,7 +70,8 @@ export default function SshWsPage() {
   const [users, setUsers] = useState<SshWsUser[]>([]);
   const [host, setHost] = useState('');
   const [ports, setPorts] = useState('');
-  const [payload, setPayload] = useState('');
+  const [port, setPort] = useState<number>(8080);
+  const [newPort, setNewPort] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
@@ -86,7 +89,10 @@ export default function SshWsPage() {
       setUsers(Array.isArray(msg.obj.users) ? msg.obj.users : []);
       setHost(msg.obj.host || '');
       setPorts(msg.obj.ports || '');
-      setPayload(msg.obj.payload || '');
+      if (msg.obj.port) {
+        setPort(msg.obj.port);
+        setNewPort(msg.obj.port);
+      }
     } else {
       messageApi.error(msg?.msg || 'No se pudieron cargar los usuarios');
     }
@@ -137,6 +143,11 @@ export default function SshWsPage() {
     if (ok) setRenewUser(null);
   };
 
+  const onPort = async () => {
+    if (!newPort || newPort === port) return;
+    await act('/panel/api/sshws/port', { port: newPort });
+  };
+
   const copyInfo = async () => {
     if (!info) return;
     const text = [
@@ -144,8 +155,9 @@ export default function SshWsPage() {
       `Usuario: ${info.username}`,
       `Clave: ${info.password}`,
       `Vence: ${info.expiry || 'sin vencimiento'}`,
+      `Puerto: ${info.port || port} (manual, directo al 22, encabezado 101)`,
       `Puertos: ${info.ports}`,
-      `Payload: ${info.payload}`,
+      'Payload: vacío',
     ].join('\n');
     try {
       await navigator.clipboard.writeText(text);
@@ -201,11 +213,36 @@ export default function SshWsPage() {
                       <Typography.Paragraph style={{ marginTop: 12, marginBottom: 0 }}>
                         Host: <strong>{host}</strong>
                         <br />
+                        Puerto manual: <strong>{port}</strong> (directo al 22, encabezado 101, sin
+                        payload)
+                        <br />
                         Puertos: {ports}
                         <br />
-                        Payload: <Typography.Text code>{payload}</Typography.Text>
+                        Payload: vacío
                       </Typography.Paragraph>
                     ) : null}
+                    <Space wrap style={{ marginTop: 12 }}>
+                      <Typography.Text>Puerto manual:</Typography.Text>
+                      <InputNumber
+                        min={1}
+                        max={65535}
+                        value={newPort ?? port}
+                        onChange={(v) => setNewPort(typeof v === 'number' ? v : null)}
+                        style={{ width: 120 }}
+                      />
+                      <Popconfirm
+                        title={`¿Cambiar el puerto SSH a ${newPort ?? port}?`}
+                        description="Se reinicia el servicio SSH y los clientes deben usar el puerto nuevo."
+                        okText="Cambiar"
+                        cancelText="Cancelar"
+                        disabled={!newPort || newPort === port}
+                        onConfirm={() => void onPort()}
+                      >
+                        <Button loading={busy} disabled={!newPort || newPort === port}>
+                          Cambiar puerto
+                        </Button>
+                      </Popconfirm>
+                    </Space>
                   </Card>
                 </Col>
 
@@ -374,9 +411,11 @@ export default function SshWsPage() {
               <br />
               Vence: {info.expiry || 'sin vencimiento'}
               <br />
+              Puerto: <strong>{info.port || port}</strong> (manual, directo al 22, encabezado 101)
+              <br />
               Puertos: {info.ports}
               <br />
-              Payload: <Typography.Text code>{info.payload}</Typography.Text>
+              Payload: vacío
             </Typography.Paragraph>
           ) : null}
         </Modal>
