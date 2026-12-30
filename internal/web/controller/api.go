@@ -281,6 +281,9 @@ func (a *APIController) initRouter(g *gin.RouterGroup, router http.Handler) {
 	// REALITY watch — spare targets and automatic replacement per REALITY inbound
 	NewRealityWatchController(api.Group("/realityWatch"))
 
+	// NET-SERVIC: usuarios VPN SSH WebSocket (cuentas del sistema, grupo sshws)
+	NewSshWsController(api.Group("/sshws"))
+
 	// Extra routes
 	api.POST("/backuptotgbot", a.BackuptoTgbot)
 	mcpHandler := gin.WrapH(mcp.NewHandler(router))

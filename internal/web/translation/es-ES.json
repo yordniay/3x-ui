@@ -116,6 +116,7 @@
     "dashboard": "Estado del Sistema",
     "inbounds": "Entradas",
     "clients": "Clientes",
+    "sshws": "SSH WebSocket",
     "groups": "Grupos",
     "nodes": "Nodos",
     "settings": "Ajustes del panel",
