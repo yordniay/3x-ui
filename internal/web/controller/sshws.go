@@ -13,6 +13,7 @@ package controller
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -56,6 +57,8 @@ func (a *SshWsController) initRouter(g *gin.RouterGroup) {
 	g.POST("/unblock", a.unblock)
 	g.POST("/delete", a.delete)
 	g.POST("/port", a.port)
+	g.POST("/toggle", a.toggle)
+	g.POST("/sync-v2", a.syncV2)
 }
 
 // requirePanelSession: crear cuentas SSH es demasiado sensible para tokens
@@ -82,12 +85,30 @@ type sshWsRequest struct {
 	Days     int    `json:"days" form:"days"`
 	Password string `json:"password" form:"password"`
 	Port     int    `json:"port" form:"port"`
+	Which    string `json:"which" form:"which"`
+	Enabled  *bool  `json:"enabled" form:"enabled"`
+}
+
+type sshWsPortState struct {
+	Key     string `json:"key"`
+	Label   string `json:"label"`
+	Port    int    `json:"port"`
+	Enabled bool   `json:"enabled"`
+}
+
+type sshWsV2User struct {
+	ClientID int    `json:"client_id"`
+	Email    string `json:"email"`
+	Username string `json:"username"`
+	Password string `json:"password"`
+	Enabled  bool   `json:"enabled"`
+	Expiry   string `json:"expiry"`
 }
 
 func sshWsBind(c *gin.Context) sshWsRequest {
 	var req sshWsRequest
 	_ = c.ShouldBind(&req)
-	if req.Username == "" && req.Port == 0 {
+	if req.Username == "" && req.Port == 0 && req.Which == "" {
 		_ = c.ShouldBindJSON(&req)
 	}
 	req.Username = strings.TrimSpace(strings.ToLower(req.Username))
@@ -316,8 +337,69 @@ func sshWsCurrentPort() int {
 	return 8080
 }
 
+func sshWsConfig() map[string]string {
+	cfg := map[string]string{}
+	data, err := os.ReadFile("/etc/ssh-ws.conf")
+	if err != nil {
+		return cfg
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if k, v, ok := strings.Cut(line, "="); ok {
+			cfg[strings.TrimSpace(k)] = strings.TrimSpace(v)
+		}
+	}
+	return cfg
+}
+
+func sshWsCfgPort(cfg map[string]string, key string, def int) int {
+	if n, err := strconv.Atoi(cfg[key]); err == nil && n >= 1 && n <= 65535 {
+		return n
+	}
+	return def
+}
+
+// Los puertos SSH nacen DESACTIVADOS: solo escucha el que el operador
+// active con su interruptor en el panel (ENABLE_*=1 en /etc/ssh-ws.conf).
+func sshWsPortStates() []sshWsPortState {
+	cfg := sshWsConfig()
+	return []sshWsPortState{
+		{Key: "main", Label: "Manual (directo al 22, encabezado 101, sin payload)", Port: sshWsCfgPort(cfg, "PORT", 8080), Enabled: cfg["ENABLE_PORT"] == "1"},
+		{Key: "alt", Label: "Sin payload", Port: sshWsCfgPort(cfg, "PORT_ALT", 8880), Enabled: cfg["ENABLE_ALT"] == "1"},
+		{Key: "tls", Label: "TLS (WSS)", Port: sshWsCfgPort(cfg, "PORT_TLS", 2087), Enabled: cfg["ENABLE_TLS"] == "1"},
+	}
+}
+
 func sshWsPortsText() string {
-	return fmt.Sprintf("%d manual (directo al 22, encabezado 101, sin payload) | 8880 sin payload | 2087 TLS (WSS)", sshWsCurrentPort())
+	parts := []string{}
+	for _, st := range sshWsPortStates() {
+		estado := "desactivado"
+		if st.Enabled {
+			estado = "activado"
+		}
+		parts = append(parts, fmt.Sprintf("%d %s (%s)", st.Port, st.Label, estado))
+	}
+	return strings.Join(parts, " | ")
+}
+
+func sshWsV2Users() []sshWsV2User {
+	users := []sshWsV2User{}
+	data, err := os.ReadFile("/etc/sshws-v2.json")
+	if err != nil {
+		return users
+	}
+	var raw map[string]sshWsV2User
+	if json.Unmarshal(data, &raw) != nil {
+		return users
+	}
+	for _, u := range raw {
+		users = append(users, u)
+	}
+	sort.Slice(users, func(i, j int) bool { return users[i].Username < users[j].Username })
+	return users
 }
 
 func sshWsInfo(c *gin.Context, username, password, expiry string) gin.H {
@@ -343,8 +425,10 @@ func (a *SshWsController) list(c *gin.Context) {
 		"users":   users,
 		"host":    sshWsHost(c),
 		"port":    sshWsCurrentPort(),
-		"ports":   sshWsPortsText(),
-		"payload": "",
+		"ports":      sshWsPortsText(),
+		"portStates": sshWsPortStates(),
+		"v2Users":    sshWsV2Users(),
+		"payload":    "",
 	}, nil)
 }
 
@@ -543,7 +627,69 @@ func (a *SshWsController) port(c *gin.Context) {
 	}
 	jsonMsgObj(c, fmt.Sprintf("Puerto cambiado a %d (directo al 22, encabezado 101, sin payload)", req.Port), gin.H{
 		"port":    req.Port,
-		"ports":   sshWsPortsText(),
-		"payload": "",
+		"ports":      sshWsPortsText(),
+		"portStates": sshWsPortStates(),
+		"v2Users":    sshWsV2Users(),
+		"payload":    "",
+	}, nil)
+}
+
+
+// toggle activa/desactiva un puerto SSH desde el panel. Por defecto
+// todos están desactivados; solo escucha el que el operador active.
+func (a *SshWsController) toggle(c *gin.Context) {
+	req := sshWsBind(c)
+	which := strings.ToLower(strings.TrimSpace(req.Which))
+	if which != "main" && which != "alt" && which != "tls" {
+		jsonMsg(c, "Puerto SSH inválido", errors.New("invalid which"))
+		return
+	}
+	if req.Enabled == nil {
+		jsonMsg(c, "Falta enabled", errors.New("missing enabled"))
+		return
+	}
+	if _, err := os.Stat("/usr/local/bin/sshws"); err != nil {
+		jsonMsg(c, "No está el comando sshws en el servidor; el servicio ssh-ws solo existe en la laptop del panel", err)
+		return
+	}
+	estado := "off"
+	if *req.Enabled {
+		estado = "on"
+	}
+	if err := sshWsRun("", "/usr/local/bin/sshws", "toggle", which, estado); err != nil {
+		jsonMsg(c, "No se pudo cambiar el puerto", err)
+		return
+	}
+	for _, st := range sshWsPortStates() {
+		if st.Key == which && st.Enabled != *req.Enabled {
+			jsonMsg(c, "El cambio no quedó aplicado", fmt.Errorf("state mismatch"))
+			return
+		}
+	}
+	verbo := "desactivado"
+	if *req.Enabled {
+		verbo = "activado"
+	}
+	jsonMsgObj(c, fmt.Sprintf("Puerto SSH %s %s", which, verbo), gin.H{
+		"port":       sshWsCurrentPort(),
+		"ports":      sshWsPortsText(),
+		"portStates": sshWsPortStates(),
+		"payload":    "",
+	}, nil)
+}
+
+// syncV2 sincroniza ya los clientes V2Ray/XHTTP como usuarios SSH:
+// mismo nombre (limpio) y clave = clave V2 o UUID del cliente.
+func (a *SshWsController) syncV2(c *gin.Context) {
+	if _, err := os.Stat("/usr/local/bin/sshws"); err != nil {
+		jsonMsg(c, "No está el comando sshws en el servidor; el servicio ssh-ws solo existe en la laptop del panel", err)
+		return
+	}
+	if err := sshWsRun("", "/usr/local/bin/sshws", "sync-v2"); err != nil {
+		jsonMsg(c, "No se pudieron sincronizar los usuarios V2", err)
+		return
+	}
+	jsonMsgObj(c, "Usuarios V2 sincronizados con SSH", gin.H{
+		"v2Users": sshWsV2Users(),
 	}, nil)
 }

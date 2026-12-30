@@ -14,6 +14,7 @@ import {
   Space,
   Spin,
   Statistic,
+  Switch,
   Tag,
   Typography,
   message,
@@ -52,11 +53,29 @@ interface SshWsInfo {
   payload: string;
 }
 
+interface SshWsPortState {
+  key: string;
+  label: string;
+  port: number;
+  enabled: boolean;
+}
+
+interface SshWsV2User {
+  client_id: number;
+  email: string;
+  username: string;
+  password: string;
+  enabled: boolean;
+  expiry: string;
+}
+
 interface SshWsList {
   users: SshWsUser[];
   host: string;
   port: number;
   ports: string;
+  portStates?: SshWsPortState[];
+  v2Users?: SshWsV2User[];
   payload: string;
 }
 
@@ -68,6 +87,8 @@ export default function SshWsPage() {
   }, [messageApi]);
 
   const [users, setUsers] = useState<SshWsUser[]>([]);
+  const [portStates, setPortStates] = useState<SshWsPortState[]>([]);
+  const [v2Users, setV2Users] = useState<SshWsV2User[]>([]);
   const [host, setHost] = useState('');
   const [ports, setPorts] = useState('');
   const [port, setPort] = useState<number>(8080);
@@ -87,6 +108,8 @@ export default function SshWsPage() {
     });
     if (msg?.success && msg.obj) {
       setUsers(Array.isArray(msg.obj.users) ? msg.obj.users : []);
+      setPortStates(Array.isArray(msg.obj.portStates) ? msg.obj.portStates : []);
+      setV2Users(Array.isArray(msg.obj.v2Users) ? msg.obj.v2Users : []);
       setHost(msg.obj.host || '');
       setPorts(msg.obj.ports || '');
       if (msg.obj.port) {
@@ -146,6 +169,34 @@ export default function SshWsPage() {
   const onPort = async () => {
     if (!newPort || newPort === port) return;
     await act('/panel/api/sshws/port', { port: newPort });
+  };
+
+  const onToggle = async (which: string, enabled: boolean) => {
+    await act('/panel/api/sshws/toggle', { which, enabled });
+  };
+
+  const onSyncV2 = async () => {
+    await act('/panel/api/sshws/sync-v2', {});
+  };
+
+  const copyV2 = async (u: SshWsV2User) => {
+    const activos = portStates.filter((st) => st.enabled);
+    const text = [
+      `Host: ${host}`,
+      `Usuario SSH: ${u.username}`,
+      `Clave SSH: ${u.password}`,
+      `Vence: ${u.expiry || 'sin vencimiento'}`,
+      activos.length
+        ? `Puertos activos: ${activos.map((st) => st.port).join(', ')}`
+        : 'Puertos SSH: ninguno activado (actívalo en el panel)',
+      'Payload: vacío',
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      messageApi.success('Datos copiados');
+    } catch {
+      messageApi.error('No se pudo copiar');
+    }
   };
 
   const copyInfo = async () => {
@@ -221,6 +272,33 @@ export default function SshWsPage() {
                         Payload: vacío
                       </Typography.Paragraph>
                     ) : null}
+                    <Space direction="vertical" size={8} style={{ marginTop: 12, width: '100%' }}>
+                      <Typography.Text strong>
+                        Puertos SSH (desactivados por defecto, actívalos tú):
+                      </Typography.Text>
+                      {portStates.map((st) => (
+                        <Space key={st.key} wrap>
+                          <Switch
+                            checked={st.enabled}
+                            loading={busy}
+                            onChange={(v) => void onToggle(st.key, v)}
+                          />
+                          <Typography.Text>
+                            <strong>{st.port}</strong> {st.label} —{' '}
+                            {st.enabled ? 'activado' : 'desactivado'}
+                          </Typography.Text>
+                        </Space>
+                      ))}
+                      <Space wrap>
+                        <Button loading={busy} onClick={() => void onSyncV2()}>
+                          Sincronizar usuarios V2
+                        </Button>
+                        <Typography.Text type="secondary">
+                          Los clientes V2Ray/XHTTP entran por SSH con su nombre limpio y clave =
+                          su clave V2 o UUID. Se sincroniza solo cada minuto.
+                        </Typography.Text>
+                      </Space>
+                    </Space>
                     <Space wrap style={{ marginTop: 12 }}>
                       <Typography.Text>Puerto manual:</Typography.Text>
                       <InputNumber
@@ -255,6 +333,33 @@ export default function SshWsPage() {
                     </Card>
                   </Col>
                 ) : null}
+
+                {v2Users.map((u) => (
+                  <Col span={24} key={`v2-${u.client_id}`}>
+                    <Card size="small" hoverable>
+                      <Space direction="vertical" size={4} style={{ width: '100%' }}>
+                        <Space wrap>
+                          <strong>{u.username}</strong>
+                          <Tag color="blue">V2 → SSH</Tag>
+                          {u.enabled ? <Tag color="green">Activo</Tag> : <Tag>Bloqueado</Tag>}
+                        </Space>
+                        <Typography.Text type="secondary">
+                          Cliente V2: {u.email} · Usuario SSH: {u.username} · Clave SSH: su clave
+                          V2 o UUID · Vence: {u.expiry || 'sin vencimiento'}
+                        </Typography.Text>
+                        <Space wrap>
+                          <Button
+                            size="small"
+                            icon={<CopyOutlined aria-hidden />}
+                            onClick={() => void copyV2(u)}
+                          >
+                            Copiar datos SSH
+                          </Button>
+                        </Space>
+                      </Space>
+                    </Card>
+                  </Col>
+                ))}
 
                 {users.map((u) => (
                   <Col span={24} key={u.username}>
