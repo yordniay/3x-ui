@@ -3,10 +3,10 @@ package controller
 // NET-SERVIC: gestión de usuarios VPN SSH WebSocket desde el panel.
 // Los usuarios son cuentas del sistema en el grupo "sshws", sin shell
 // (/bin/false), pensadas solo para túnel SSH. Los puertos WebSocket los
-// sirve el servicio ssh-ws del servidor: puerto principal manual
-// (directo al 22, encabezado 101, sin payload; 8080 por defecto),
-// 8880 sin payload y 2087 TLS/WSS. El puerto manual se cambia desde
-// el panel reutilizando el comando sshws del servidor, que valida,
+// sirve el servicio ssh-ws del servidor: SOLO puertos manuales que el
+// operador agrega/configura en el panel (directo al 22, encabezado
+// 101, sin payload; 8080 desactivado por defecto). Sin puertos fijos.
+// Se gestionan reutilizando el comando sshws del servidor, que valida,
 // reinicia ssh-ws, verifica el 101 y revierte si falla.
 // Solo acepta sesión del panel: ningún token de API puede crear usuarios SSH.
 
@@ -57,6 +57,8 @@ func (a *SshWsController) initRouter(g *gin.RouterGroup) {
 	g.POST("/unblock", a.unblock)
 	g.POST("/delete", a.delete)
 	g.POST("/port", a.port)
+	g.POST("/port-add", a.portAdd)
+	g.POST("/port-delete", a.portDelete)
 	g.POST("/toggle", a.toggle)
 	g.POST("/sync-v2", a.syncV2)
 }
@@ -85,6 +87,7 @@ type sshWsRequest struct {
 	Days     int    `json:"days" form:"days"`
 	Password string `json:"password" form:"password"`
 	Port     int    `json:"port" form:"port"`
+	OldPort  int    `json:"oldPort" form:"oldPort"`
 	Which    string `json:"which" form:"which"`
 	Enabled  *bool  `json:"enabled" form:"enabled"`
 }
@@ -316,25 +319,42 @@ func sshWsHost(c *gin.Context) string {
 }
 
 
-// sshWsCurrentPort lee el puerto principal manual de /etc/ssh-ws.conf
-// (PORT=...); si no existe o es inválido, el defecto es 8080.
-func sshWsCurrentPort() int {
-	data, err := os.ReadFile("/etc/ssh-ws.conf")
-	if err == nil {
-		port := 0
-		for _, line := range strings.Split(string(data), "\n") {
-			line = strings.TrimSpace(line)
-			if strings.HasPrefix(line, "PORT=") {
-				if n, err := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(line, "PORT="))); err == nil {
-					port = n
-				}
-			}
+// Puertos SSH: SOLO manuales, lista PORTS=puerto:activo,... en
+// /etc/ssh-ws.conf (ej. PORTS=8080:0,18080:1). Nacen desactivados:
+// solo escucha el que el operador active en el panel. Migracion: si
+// aun no hay PORTS, se lee el viejo PORT/ENABLE_PORT como unico manual.
+func sshWsManualPorts() []sshWsPortState {
+	cfg := sshWsConfig()
+	ports := []sshWsPortState{}
+	seen := map[int]bool{}
+	for _, entry := range strings.Split(cfg["PORTS"], ",") {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
 		}
-		if port >= 1 && port <= 65535 {
-			return port
+		num, estado, _ := strings.Cut(entry, ":")
+		n, err := strconv.Atoi(strings.TrimSpace(num))
+		if err != nil || n < 1 || n > 65535 || seen[n] {
+			continue
 		}
+		seen[n] = true
+		ports = append(ports, sshWsPortState{
+			Key: strconv.Itoa(n), Label: "Manual", Port: n,
+			Enabled: strings.TrimSpace(estado) == "1",
+		})
 	}
-	return 8080
+	if len(ports) == 0 {
+		n := sshWsCfgPort(cfg, "PORT", 8080)
+		ports = append(ports, sshWsPortState{
+			Key: strconv.Itoa(n), Label: "Manual", Port: n,
+			Enabled: cfg["ENABLE_PORT"] == "1",
+		})
+	}
+	return ports
+}
+
+func sshWsCurrentPort() int {
+	return sshWsManualPorts()[0].Port
 }
 
 func sshWsConfig() map[string]string {
@@ -362,15 +382,31 @@ func sshWsCfgPort(cfg map[string]string, key string, def int) int {
 	return def
 }
 
-// Los puertos SSH nacen DESACTIVADOS: solo escucha el que el operador
-// active con su interruptor en el panel (ENABLE_*=1 en /etc/ssh-ws.conf).
 func sshWsPortStates() []sshWsPortState {
-	cfg := sshWsConfig()
-	return []sshWsPortState{
-		{Key: "main", Label: "Manual", Port: sshWsCfgPort(cfg, "PORT", 8080), Enabled: cfg["ENABLE_PORT"] == "1"},
-		{Key: "alt", Label: "", Port: sshWsCfgPort(cfg, "PORT_ALT", 8880), Enabled: cfg["ENABLE_ALT"] == "1"},
-		{Key: "tls", Label: "TLS (WSS)", Port: sshWsCfgPort(cfg, "PORT_TLS", 2087), Enabled: cfg["ENABLE_TLS"] == "1"},
+	return sshWsManualPorts()
+}
+
+func sshWsReservedPort(c *gin.Context, port int) bool {
+	switch port {
+	case 22:
+		jsonMsg(c, "El 22 es el SSH directo, elige otro", errors.New("reserved port"))
+		return true
+	case 80:
+		jsonMsg(c, "El 80 lo usa acme.sh para renovar el certificado, elige otro", errors.New("reserved port"))
+		return true
+	case 443, 2096, 8443:
+		jsonMsg(c, "Ese puerto lo usa el panel/XHTTP, elige otro", errors.New("reserved port"))
+		return true
 	}
+	return false
+}
+
+func sshWsHelper(c *gin.Context) bool {
+	if _, err := os.Stat("/usr/local/bin/sshws"); err != nil {
+		jsonMsg(c, "No está el comando sshws en el servidor; el servicio ssh-ws solo existe en la laptop del panel", err)
+		return false
+	}
+	return true
 }
 
 func sshWsV2Users() []sshWsV2User {
@@ -575,81 +611,112 @@ func (a *SshWsController) delete(c *gin.Context) {
 	jsonMsg(c, "Usuario eliminado", nil)
 }
 
-// port cambia el puerto principal manual SSH Python desde el panel.
-// Reutiliza `sshws puerto <n>` del servidor: valida puertos reservados
-// y en uso, guarda /etc/ssh-ws.conf, reinicia ssh-ws, verifica el
-// encabezado 101 + banner SSH y revierte solo si falla.
+// port cambia un puerto manual por otro (oldPort -> port; sin oldPort
+// cambia el primero). Reutiliza el comando sshws del servidor.
 func (a *SshWsController) port(c *gin.Context) {
 	req := sshWsBind(c)
 	if req.Port < 1 || req.Port > 65535 {
 		jsonMsg(c, "Puerto inválido (1-65535)", errors.New("invalid port"))
 		return
 	}
-	switch req.Port {
-	case 22:
-		jsonMsg(c, "El 22 es el SSH directo, elige otro", errors.New("reserved port"))
-		return
-	case 80:
-		jsonMsg(c, "El 80 lo usa acme.sh para renovar el certificado, elige otro", errors.New("reserved port"))
-		return
-	case 443, 2096, 8443:
-		jsonMsg(c, "Ese puerto lo usa el panel/XHTTP, elige otro", errors.New("reserved port"))
-		return
-	case 2087, 8880:
-		jsonMsg(c, "Ese puerto ya es extra SSH-WS, elige otro", errors.New("reserved port"))
+	if sshWsReservedPort(c, req.Port) {
 		return
 	}
-	if req.Port == sshWsCurrentPort() {
-		jsonMsgObj(c, "Ya está en ese puerto", gin.H{
-			"port":    req.Port,
-		}, nil)
+	old := req.OldPort
+	if old == 0 {
+		old = sshWsCurrentPort()
+	}
+	if req.Port == old {
+		jsonMsgObj(c, "Ya está en ese puerto", gin.H{"port": req.Port, "portStates": sshWsPortStates()}, nil)
 		return
 	}
-	if _, err := os.Stat("/usr/local/bin/sshws"); err != nil {
-		jsonMsg(c, "No está el comando sshws en el servidor; el servicio ssh-ws solo existe en la laptop del panel", err)
+	if !sshWsHelper(c) {
 		return
 	}
-	if err := sshWsRun("", "/usr/local/bin/sshws", "puerto", strconv.Itoa(req.Port)); err != nil {
+	if err := sshWsRun("", "/usr/local/bin/sshws", "puerto-cambiar", strconv.Itoa(old), strconv.Itoa(req.Port)); err != nil {
 		jsonMsg(c, "No se pudo cambiar el puerto", err)
 		return
 	}
-	if got := sshWsCurrentPort(); got != req.Port {
-		jsonMsg(c, "El puerto no quedó aplicado", fmt.Errorf("port is %d", got))
-		return
-	}
 	jsonMsgObj(c, fmt.Sprintf("Puerto cambiado a %d", req.Port), gin.H{
-		"port":    req.Port,
-		"portStates": sshWsPortStates(),
+		"port": sshWsCurrentPort(), "portStates": sshWsPortStates(),
 	}, nil)
 }
 
-// toggle activa/desactiva un puerto SSH desde el panel. Por defecto
+// portAdd agrega un puerto manual nuevo, desactivado por defecto.
+func (a *SshWsController) portAdd(c *gin.Context) {
+	req := sshWsBind(c)
+	if req.Port < 1 || req.Port > 65535 {
+		jsonMsg(c, "Puerto inválido (1-65535)", errors.New("invalid port"))
+		return
+	}
+	if sshWsReservedPort(c, req.Port) {
+		return
+	}
+	if !sshWsHelper(c) {
+		return
+	}
+	if err := sshWsRun("", "/usr/local/bin/sshws", "puerto-add", strconv.Itoa(req.Port)); err != nil {
+		jsonMsg(c, "No se pudo agregar el puerto", err)
+		return
+	}
+	jsonMsgObj(c, fmt.Sprintf("Puerto %d agregado", req.Port), gin.H{
+		"port": sshWsCurrentPort(), "portStates": sshWsPortStates(),
+	}, nil)
+}
+
+// portDelete quita un puerto manual de la lista.
+func (a *SshWsController) portDelete(c *gin.Context) {
+	req := sshWsBind(c)
+	if req.Port < 1 || req.Port > 65535 {
+		jsonMsg(c, "Puerto inválido (1-65535)", errors.New("invalid port"))
+		return
+	}
+	if !sshWsHelper(c) {
+		return
+	}
+	if err := sshWsRun("", "/usr/local/bin/sshws", "puerto-del", strconv.Itoa(req.Port)); err != nil {
+		jsonMsg(c, "No se pudo quitar el puerto", err)
+		return
+	}
+	jsonMsgObj(c, fmt.Sprintf("Puerto %d quitado", req.Port), gin.H{
+		"port": sshWsCurrentPort(), "portStates": sshWsPortStates(),
+	}, nil)
+}
+
+// toggle activa/desactiva un puerto manual desde el panel. Por defecto
 // todos están desactivados; solo escucha el que el operador active.
 func (a *SshWsController) toggle(c *gin.Context) {
 	req := sshWsBind(c)
-	which := strings.ToLower(strings.TrimSpace(req.Which))
-	if which != "main" && which != "alt" && which != "tls" {
-		jsonMsg(c, "Puerto SSH inválido", errors.New("invalid which"))
+	port := req.Port
+	if port == 0 {
+		// Compatibilidad: which="main" era el puerto principal.
+		if strings.ToLower(strings.TrimSpace(req.Which)) == "main" {
+			port = sshWsCurrentPort()
+		} else if n, err := strconv.Atoi(strings.TrimSpace(req.Which)); err == nil {
+			port = n
+		}
+	}
+	if port < 1 || port > 65535 {
+		jsonMsg(c, "Puerto SSH inválido", errors.New("invalid port"))
 		return
 	}
 	if req.Enabled == nil {
 		jsonMsg(c, "Falta enabled", errors.New("missing enabled"))
 		return
 	}
-	if _, err := os.Stat("/usr/local/bin/sshws"); err != nil {
-		jsonMsg(c, "No está el comando sshws en el servidor; el servicio ssh-ws solo existe en la laptop del panel", err)
+	if !sshWsHelper(c) {
 		return
 	}
 	estado := "off"
 	if *req.Enabled {
 		estado = "on"
 	}
-	if err := sshWsRun("", "/usr/local/bin/sshws", "toggle", which, estado); err != nil {
+	if err := sshWsRun("", "/usr/local/bin/sshws", "toggle-port", strconv.Itoa(port), estado); err != nil {
 		jsonMsg(c, "No se pudo cambiar el puerto", err)
 		return
 	}
 	for _, st := range sshWsPortStates() {
-		if st.Key == which && st.Enabled != *req.Enabled {
+		if st.Port == port && st.Enabled != *req.Enabled {
 			jsonMsg(c, "El cambio no quedó aplicado", fmt.Errorf("state mismatch"))
 			return
 		}

@@ -77,6 +77,7 @@ export default function SshWsPage() {
   const [host, setHost] = useState('');
   const [port, setPort] = useState<number>(8080);
   const [newPort, setNewPort] = useState<number | null>(null);
+  const [editPorts, setEditPorts] = useState<Record<number, number | null>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
@@ -94,10 +95,7 @@ export default function SshWsPage() {
       setUsers(Array.isArray(msg.obj.users) ? msg.obj.users : []);
       setPortStates(Array.isArray(msg.obj.portStates) ? msg.obj.portStates : []);
       setHost(msg.obj.host || '');
-      if (msg.obj.port) {
-        setPort(msg.obj.port);
-        setNewPort(msg.obj.port);
-      }
+      if (msg.obj.port) setPort(msg.obj.port);
     } else {
       messageApi.error(msg?.msg || 'No se pudieron cargar los usuarios');
     }
@@ -148,13 +146,29 @@ export default function SshWsPage() {
     if (ok) setRenewUser(null);
   };
 
-  const onPort = async () => {
-    if (!newPort || newPort === port) return;
-    await act('/panel/api/sshws/port', { port: newPort });
+  const onChangePort = async (oldPort: number) => {
+    const target = editPorts[oldPort];
+    if (!target || target === oldPort) return;
+    if (await act('/panel/api/sshws/port', { oldPort, port: target })) {
+      setEditPorts((prev) => {
+        const next = { ...prev };
+        delete next[oldPort];
+        return next;
+      });
+    }
   };
 
-  const onToggle = async (which: string, enabled: boolean) => {
-    await act('/panel/api/sshws/toggle', { which, enabled });
+  const onAddPort = async () => {
+    if (!newPort) return;
+    if (await act('/panel/api/sshws/port-add', { port: newPort })) setNewPort(null);
+  };
+
+  const onDeletePort = async (target: number) => {
+    await act('/panel/api/sshws/port-delete', { port: target });
+  };
+
+  const onToggle = async (target: number, enabled: boolean) => {
+    await act('/panel/api/sshws/toggle', { port: target, enabled });
   };
 
   const copyInfo = async () => {
@@ -227,35 +241,59 @@ export default function SshWsPage() {
                           <Switch
                             checked={st.enabled}
                             loading={busy}
-                            onChange={(v) => void onToggle(st.key, v)}
+                            onChange={(v) => void onToggle(st.port, v)}
                           />
-                          <Typography.Text>
-                            <strong>{st.port}</strong>
-                          </Typography.Text>
+                          <InputNumber
+                            min={1}
+                            max={65535}
+                            value={editPorts[st.port] ?? st.port}
+                            onChange={(v) =>
+                              setEditPorts((prev) => ({
+                                ...prev,
+                                [st.port]: typeof v === 'number' ? v : null,
+                              }))
+                            }
+                            style={{ width: 120 }}
+                          />
+                          <Button
+                            loading={busy}
+                            disabled={!editPorts[st.port] || editPorts[st.port] === st.port}
+                            onClick={() => void onChangePort(st.port)}
+                          >
+                            Cambiar
+                          </Button>
+                          <Popconfirm
+                            title={`¿Quitar el puerto ${st.port}?`}
+                            okText="Quitar"
+                            okType="danger"
+                            cancelText="Cancelar"
+                            onConfirm={() => void onDeletePort(st.port)}
+                          >
+                            <Button danger icon={<DeleteOutlined aria-hidden />}>
+                              Quitar
+                            </Button>
+                          </Popconfirm>
                         </Space>
                       ))}
-                    </Space>
-                    <Space wrap style={{ marginTop: 12 }}>
-                      <Typography.Text>Puerto manual:</Typography.Text>
-                      <InputNumber
-                        min={1}
-                        max={65535}
-                        value={newPort ?? port}
-                        onChange={(v) => setNewPort(typeof v === 'number' ? v : null)}
-                        style={{ width: 120 }}
-                      />
-                      <Popconfirm
-                        title={`¿Cambiar el puerto SSH a ${newPort ?? port}?`}
-                        description="Se reinicia el servicio SSH y los clientes deben usar el puerto nuevo."
-                        okText="Cambiar"
-                        cancelText="Cancelar"
-                        disabled={!newPort || newPort === port}
-                        onConfirm={() => void onPort()}
-                      >
-                        <Button loading={busy} disabled={!newPort || newPort === port}>
-                          Cambiar puerto
+                      <Space wrap>
+                        <InputNumber
+                          min={1}
+                          max={65535}
+                          placeholder="Puerto"
+                          value={newPort}
+                          onChange={(v) => setNewPort(typeof v === 'number' ? v : null)}
+                          style={{ width: 120 }}
+                        />
+                        <Button
+                          type="primary"
+                          icon={<PlusOutlined aria-hidden />}
+                          loading={busy}
+                          disabled={!newPort}
+                          onClick={() => void onAddPort()}
+                        >
+                          Agregar puerto
                         </Button>
-                      </Popconfirm>
+                      </Space>
                     </Space>
                   </Card>
                 </Col>
