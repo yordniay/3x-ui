@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Button,
   Card,
@@ -26,6 +26,7 @@ import {
   EditOutlined,
   PlusOutlined,
   ReloadOutlined,
+  SaveOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons';
 
@@ -42,6 +43,8 @@ interface SshWsUser {
   expired: boolean;
   speedMbps?: number;
   tls?: boolean;
+  upBytes?: number;
+  downBytes?: number;
 }
 
 interface SshWsInfo {
@@ -66,6 +69,20 @@ interface SshWsList {
   host: string;
   port: number;
   portStates?: SshWsPortState[];
+  banner?: string;
+  trafficUp?: number;
+  trafficDown?: number;
+}
+
+function formatBytes(bytes?: number): string {
+  let value = bytes ?? 0;
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0;
+  while (value >= 1024 && i < units.length - 1) {
+    value /= 1024;
+    i += 1;
+  }
+  return i === 0 ? `${Math.round(value)} ${units[i]}` : `${value.toFixed(2)} ${units[i]}`;
 }
 
 export default function SshWsPage() {
@@ -87,9 +104,14 @@ export default function SshWsPage() {
   const [info, setInfo] = useState<SshWsInfo | null>(null);
   const [createForm] = Form.useForm();
   const [editForm] = Form.useForm();
+  const [banner, setBanner] = useState('');
+  const [bannerDirty, setBannerDirty] = useState(false);
+  const bannerDirtyRef = useRef(false);
+  const [trafficUp, setTrafficUp] = useState(0);
+  const [trafficDown, setTrafficDown] = useState(0);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (showSpinner = true) => {
+    if (showSpinner) setLoading(true);
     const msg = await HttpUtil.get<SshWsList>('/panel/api/sshws/list', undefined, {
       silent: true,
     });
@@ -98,14 +120,20 @@ export default function SshWsPage() {
       setPortStates(Array.isArray(msg.obj.portStates) ? msg.obj.portStates : []);
       setHost(msg.obj.host || '');
       if (msg.obj.port) setPort(msg.obj.port);
+      setTrafficUp(msg.obj.trafficUp ?? 0);
+      setTrafficDown(msg.obj.trafficDown ?? 0);
+      if (!bannerDirtyRef.current) setBanner(msg.obj.banner ?? '');
     } else {
       messageApi.error(msg?.msg || 'No se pudieron cargar los usuarios');
     }
-    setLoading(false);
+    if (showSpinner) setLoading(false);
   }, [messageApi]);
 
   useEffect(() => {
     void load();
+    // Contador de trafico en vivo: refresco silencioso cada 10 s.
+    const timer = setInterval(() => void load(false), 10000);
+    return () => clearInterval(timer);
   }, [load]);
 
   const act = useCallback(
@@ -188,6 +216,13 @@ export default function SshWsPage() {
     await act('/panel/api/sshws/toggle', { port: target, enabled });
   };
 
+  const onSaveBanner = async () => {
+    if (await act('/panel/api/sshws/banner', { banner })) {
+      bannerDirtyRef.current = false;
+      setBannerDirty(false);
+    }
+  };
+
   const copyInfo = async () => {
     if (!info) return;
     const text = [
@@ -224,17 +259,26 @@ export default function SshWsPage() {
                 <Col span={24}>
                   <Card size="small" hoverable className="summary-card">
                     <Row gutter={[16, 12]}>
-                      <Col xs={12} sm={8}>
+                      <Col xs={12} sm={6}>
                         <Statistic
                           title="Usuarios SSH WebSocket"
                           value={String(users.length)}
                           prefix={<ThunderboltOutlined aria-hidden />}
                         />
                       </Col>
-                      <Col xs={12} sm={8}>
+                      <Col xs={12} sm={6}>
                         <Statistic title="En línea" value={String(onlineCount)} />
                       </Col>
-                      <Col xs={24} sm={8}>
+                      <Col xs={12} sm={6}>
+                        <Statistic
+                          title="Tráfico SSH total"
+                          value={formatBytes(trafficUp + trafficDown)}
+                        />
+                        <Typography.Text type="secondary">
+                          ↑ {formatBytes(trafficUp)} · ↓ {formatBytes(trafficDown)}
+                        </Typography.Text>
+                      </Col>
+                      <Col xs={12} sm={6}>
                         <Space wrap>
                           <Button
                             type="primary"
@@ -284,6 +328,37 @@ export default function SshWsPage() {
                         </Space>
                       ))}
                     </Space>
+                    <Space direction="vertical" size={8} style={{ marginTop: 16, width: '100%' }}>
+                      <Typography.Text strong>
+                        Banner SSH (lo ve el cliente al conectar)
+                      </Typography.Text>
+                      <Input.TextArea
+                        value={banner}
+                        onChange={(e) => {
+                          setBanner(e.target.value);
+                          bannerDirtyRef.current = true;
+                          setBannerDirty(true);
+                        }}
+                        rows={3}
+                        maxLength={2000}
+                        showCount
+                        placeholder="Ej.: Bienvenido a NET-SERVIC"
+                      />
+                      <Space wrap>
+                        <Button
+                          type="primary"
+                          icon={<SaveOutlined aria-hidden />}
+                          loading={busy}
+                          disabled={!bannerDirty}
+                          onClick={() => void onSaveBanner()}
+                        >
+                          Guardar banner
+                        </Button>
+                        <Typography.Text type="secondary">
+                          Vacío = sin banner
+                        </Typography.Text>
+                      </Space>
+                    </Space>
                   </Card>
                 </Col>
 
@@ -318,6 +393,11 @@ export default function SshWsPage() {
                           {' · '}
                           {u.speedMbps ? `Velocidad: ${u.speedMbps} Mbps` : 'Sin límite de velocidad'}
                         </Typography.Text>
+                        <Typography.Text type="secondary">
+                          Tráfico: ↑ {formatBytes(u.upBytes)} · ↓ {formatBytes(u.downBytes)}
+                          {' · Total: '}
+                          {formatBytes((u.upBytes ?? 0) + (u.downBytes ?? 0))}
+                        </Typography.Text>
                         <Space wrap>
                           <Button
                             size="small"
@@ -327,6 +407,18 @@ export default function SshWsPage() {
                           >
                             Editar
                           </Button>
+                          <Popconfirm
+                            title={`¿Reiniciar el contador de ${u.username}?`}
+                            okText="Reiniciar"
+                            cancelText="Cancelar"
+                            onConfirm={() =>
+                              void act('/panel/api/sshws/traffic-reset', { username: u.username })
+                            }
+                          >
+                            <Button size="small" icon={<ReloadOutlined aria-hidden />}>
+                              Reiniciar contador
+                            </Button>
+                          </Popconfirm>
                           <Popconfirm
                             title={`¿Eliminar a ${u.username}?`}
                             okText="Eliminar"

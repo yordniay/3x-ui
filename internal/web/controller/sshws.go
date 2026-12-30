@@ -59,6 +59,8 @@ func (a *SshWsController) initRouter(g *gin.RouterGroup) {
 	g.POST("/unblock", a.unblock)
 	g.POST("/delete", a.delete)
 	g.POST("/speed", a.speed)
+	g.POST("/traffic-reset", a.trafficReset)
+	g.POST("/banner", a.banner)
 	g.POST("/port", a.port)
 	g.POST("/toggle", a.toggle)
 	g.POST("/sync-v2", a.syncV2)
@@ -83,6 +85,8 @@ type sshWsUser struct {
 	Expired   bool    `json:"expired"`
 	SpeedMbps float64 `json:"speedMbps"`
 	Tls       bool    `json:"tls"`
+	UpBytes   int64   `json:"upBytes"`
+	DownBytes int64   `json:"downBytes"`
 }
 
 type sshWsRequest struct {
@@ -98,6 +102,7 @@ type sshWsRequest struct {
 	EditDays *int     `json:"editDays" form:"editDays"`
 	Blocked  *bool    `json:"blocked" form:"blocked"`
 	Tls      *bool    `json:"tls" form:"tls"`
+	Banner   *string  `json:"banner" form:"banner"`
 }
 
 type sshWsPortState struct {
@@ -337,6 +342,46 @@ func sshWsSetSpeed(username string, mbps float64) error {
 		strconv.FormatFloat(mbps, 'f', -1, 64))
 }
 
+
+// Contador de trafico SSH por cliente: el proxy ssh-ws de la laptop
+// persiste subida/bajada en /var/lib/ssh-ws/traffic.conf
+// (usuario=subida,bajada en bytes) y el panel lo muestra por cliente.
+func sshWsTraffic() map[string][2]int64 {
+	traffic := map[string][2]int64{}
+	data, err := os.ReadFile("/var/lib/ssh-ws/traffic.conf")
+	if err != nil {
+		return traffic
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		name, vals, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		upStr, downStr, _ := strings.Cut(vals, ",")
+		up, errUp := strconv.ParseInt(strings.TrimSpace(upStr), 10, 64)
+		down, errDown := strconv.ParseInt(strings.TrimSpace(downStr), 10, 64)
+		if errUp == nil && errDown == nil {
+			traffic[strings.TrimSpace(name)] = [2]int64{up, down}
+		}
+	}
+	return traffic
+}
+
+// Banner SSH: texto que la app del cliente muestra al conectar, antes
+// de la clave. Vive en /etc/ssh-ws-banner.txt y sshd lo sirve solo al
+// grupo sshws (Match Group sshws). Vacio = sin banner.
+func sshWsBanner() string {
+	data, err := os.ReadFile("/etc/ssh-ws-banner.txt")
+	if err != nil {
+		return ""
+	}
+	return strings.TrimRight(string(data), "\n")
+}
+
 func sshWsListUsers() ([]sshWsUser, error) {
 	g, err := sshWsEnsureGroup()
 	if err != nil {
@@ -364,6 +409,7 @@ func sshWsListUsers() ([]sshWsUser, error) {
 	online := sshWsOnlineUids()
 	limits := sshWsSpeedLimits()
 	tlsTypes := sshWsTlsTypes()
+	traffic := sshWsTraffic()
 	today := time.Now().UTC().Format("2006-01-02")
 	users := []sshWsUser{}
 	for name := range names {
@@ -381,6 +427,8 @@ func sshWsListUsers() ([]sshWsUser, error) {
 			Expired:   expiry != "" && expiry < today,
 			SpeedMbps: limits[name],
 			Tls:       tlsTypes[name],
+			UpBytes:   traffic[name][0],
+			DownBytes: traffic[name][1],
 		})
 	}
 	sort.Slice(users, func(i, j int) bool { return users[i].Username < users[j].Username })
@@ -531,16 +579,22 @@ func (a *SshWsController) list(c *gin.Context) {
 		v2Names[u.Username] = true
 	}
 	visibles := []sshWsUser{}
+	var trafficUp, trafficDown int64
 	for _, u := range users {
 		if !v2Names[u.Username] {
 			visibles = append(visibles, u)
+			trafficUp += u.UpBytes
+			trafficDown += u.DownBytes
 		}
 	}
 	jsonObj(c, gin.H{
-		"users":      visibles,
-		"host":       sshWsHost(c),
-		"port":       sshWsCurrentPort(),
-		"portStates": sshWsPortStates(),
+		"users":       visibles,
+		"host":        sshWsHost(c),
+		"port":        sshWsCurrentPort(),
+		"portStates":  sshWsPortStates(),
+		"banner":      sshWsBanner(),
+		"trafficUp":   trafficUp,
+		"trafficDown": trafficDown,
 	}, nil)
 }
 
@@ -679,6 +733,7 @@ func (a *SshWsController) edit(c *gin.Context) {
 			_ = sshWsSetSpeed(req.Username, 0)
 		}
 		_ = sshWsRun("", "/usr/local/bin/sshws", "tipo", req.Username, "borrar")
+		_ = sshWsRun("", "/usr/local/bin/sshws", "trafico-mover", req.Username, newName)
 		_ = sshWsRun("", "pkill", "-u", req.Username)
 		time.Sleep(time.Second)
 		if err := sshWsRun("", "usermod", "-l", newName, req.Username); err != nil {
@@ -686,6 +741,7 @@ func (a *SshWsController) edit(c *gin.Context) {
 				_ = sshWsSetSpeed(req.Username, currentSpeed)
 			}
 			_ = sshWsSetTls(req.Username, currentTls)
+			_ = sshWsRun("", "/usr/local/bin/sshws", "trafico-mover", newName, req.Username)
 			jsonMsg(c, "No se pudo renombrar el usuario", err)
 			return
 		}
@@ -849,6 +905,7 @@ func (a *SshWsController) delete(c *gin.Context) {
 	}
 	_ = sshWsSetSpeed(req.Username, 0)
 	_ = sshWsRun("", "/usr/local/bin/sshws", "tipo", req.Username, "borrar")
+	_ = sshWsRun("", "/usr/local/bin/sshws", "trafico-borrar", req.Username)
 	_ = sshWsRun("", "pkill", "-u", req.Username)
 	time.Sleep(time.Second)
 	_ = sshWsRun("", "pkill", "-9", "-u", req.Username)
@@ -979,4 +1036,59 @@ func (a *SshWsController) syncV2(c *gin.Context) {
 		return
 	}
 	jsonMsgObj(c, "Sincronizado", gin.H{}, nil)
+}
+
+// trafficReset reinicia el contador de trafico de un cliente SSH.
+func (a *SshWsController) trafficReset(c *gin.Context) {
+	req := sshWsBind(c)
+	if !sshWsIsMember(req.Username) {
+		jsonMsg(c, "No es un usuario SSH WebSocket", errors.New("not sshws user"))
+		return
+	}
+	if !sshWsHelper(c) {
+		return
+	}
+	if err := sshWsRun("", "/usr/local/bin/sshws", "trafico-reset", req.Username); err != nil {
+		jsonMsg(c, "No se pudo reiniciar el contador", err)
+		return
+	}
+	jsonMsgObj(c, "Contador reiniciado", gin.H{"username": req.Username}, nil)
+}
+
+// banner guarda el banner SSH que el cliente ve al conectar
+// (vacio = sin banner). Lo aplica sshws banner-set en el servidor.
+func (a *SshWsController) banner(c *gin.Context) {
+	req := sshWsBind(c)
+	if req.Banner == nil {
+		jsonMsg(c, "Falta el banner", errors.New("missing banner"))
+		return
+	}
+	text := strings.ReplaceAll(*req.Banner, "\r\n", "\n")
+	text = strings.ReplaceAll(text, "\r", "\n")
+	if len(text) > 2000 {
+		jsonMsg(c, "Banner demasiado largo (maximo 2000 caracteres)", errors.New("banner too long"))
+		return
+	}
+	for _, r := range text {
+		if r < 0x20 && r != '\n' && r != '\t' {
+			jsonMsg(c, "El banner tiene caracteres no permitidos", errors.New("invalid banner"))
+			return
+		}
+	}
+	if !sshWsHelper(c) {
+		return
+	}
+	stdin := text
+	if stdin != "" && !strings.HasSuffix(stdin, "\n") {
+		stdin += "\n"
+	}
+	if err := sshWsRun(stdin, "/usr/local/bin/sshws", "banner-set"); err != nil {
+		jsonMsg(c, "No se pudo guardar el banner", err)
+		return
+	}
+	msg := "Banner guardado"
+	if strings.TrimSpace(text) == "" {
+		msg = "Banner quitado"
+	}
+	jsonMsgObj(c, msg, gin.H{"banner": sshWsBanner()}, nil)
 }
