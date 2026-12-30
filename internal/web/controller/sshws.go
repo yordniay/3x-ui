@@ -61,6 +61,8 @@ func (a *SshWsController) initRouter(g *gin.RouterGroup) {
 	g.POST("/speed", a.speed)
 	g.POST("/traffic-reset", a.trafficReset)
 	g.POST("/banner", a.banner)
+	g.POST("/routing", a.routing)
+	g.POST("/routing-rules", a.routingRules)
 	g.POST("/port", a.port)
 	g.POST("/toggle", a.toggle)
 	g.POST("/sync-v2", a.syncV2)
@@ -103,6 +105,18 @@ type sshWsRequest struct {
 	Blocked  *bool    `json:"blocked" form:"blocked"`
 	Tls      *bool    `json:"tls" form:"tls"`
 	Banner   *string  `json:"banner" form:"banner"`
+	Routing  *sshWsRoutingReq `json:"routing"`
+	Rules    *string  `json:"rules" form:"rules"`
+}
+
+type sshWsRoutingReq struct {
+	Enabled   *bool `json:"enabled"`
+	Ads       *bool `json:"ads"`
+	Adult     *bool `json:"adult"`
+	Social    *bool `json:"social"`
+	Streaming *bool `json:"streaming"`
+	P2p       *bool `json:"p2p"`
+	Private   *bool `json:"private"`
 }
 
 type sshWsPortState struct {
@@ -385,6 +399,97 @@ func sshWsBanner() string {
 	return strings.TrimRight(string(data), "\n")
 }
 
+// Enrutamiento SSH: bloquear anuncios/malware, adultos, redes sociales,
+// streaming, P2P y reglas personalizadas para los clientes SSH. Lo aplica
+// el servicio ssh-routing de la laptop (nftables + proxy transparente);
+// la config vive en /etc/ssh-ws-routing.conf, las reglas en
+// /etc/ssh-ws-routing-rules.txt y los contadores en
+// /var/lib/ssh-ws/routing-stats.json. Se cambia con sshws routing-set /
+// routing-rules-set y el servicio recarga solo al cambiar los archivos.
+var sshWsRoutingCountsCache struct {
+	adsMtime, adultMtime time.Time
+	ads, adult           int
+}
+
+func sshWsCountLines(path string, cachedMtime *time.Time, cached *int) int {
+	info, err := os.Stat(path)
+	if err != nil {
+		return 0
+	}
+	if info.ModTime().Equal(*cachedMtime) {
+		return *cached
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return 0
+	}
+	n := strings.Count(string(data), "\n")
+	*cachedMtime = info.ModTime()
+	*cached = n
+	return n
+}
+
+func sshWsRoutingState() gin.H {
+	cfg := map[string]string{}
+	if data, err := os.ReadFile("/etc/ssh-ws-routing.conf"); err == nil {
+		for _, line := range strings.Split(string(data), "\n") {
+			line = strings.TrimSpace(line)
+			if line == "" || strings.HasPrefix(line, "#") {
+				continue
+			}
+			if k, v, ok := strings.Cut(line, "="); ok {
+				cfg[strings.TrimSpace(k)] = strings.TrimSpace(v)
+			}
+		}
+	}
+	on := func(key string, def bool) bool {
+		if v, ok := cfg[key]; ok {
+			return v == "1"
+		}
+		return def
+	}
+	rules := ""
+	if data, err := os.ReadFile("/etc/ssh-ws-routing-rules.txt"); err == nil {
+		rules = strings.TrimRight(string(data), "\n")
+	}
+	var allowed, blocked int64
+	lastBlocked := []string{}
+	if data, err := os.ReadFile("/var/lib/ssh-ws/routing-stats.json"); err == nil {
+		var stats struct {
+			Allowed     int64    `json:"allowed"`
+			Blocked     int64    `json:"blocked"`
+			LastBlocked []string `json:"last_blocked"`
+		}
+		if json.Unmarshal(data, &stats) == nil {
+			allowed, blocked = stats.Allowed, stats.Blocked
+			if stats.LastBlocked != nil {
+				lastBlocked = stats.LastBlocked
+			}
+		}
+	}
+	active := false
+	if conn, err := net.DialTimeout("tcp", "127.0.0.1:18089", 300*time.Millisecond); err == nil {
+		active = true
+		_ = conn.Close()
+	}
+	return gin.H{
+		"enabled":      on("enabled", true),
+		"ads":          on("ads", true),
+		"adult":        on("adult", false),
+		"social":       on("social", false),
+		"streaming":    on("streaming", false),
+		"p2p":          on("p2p", false),
+		"private":      on("private", true),
+		"active":       active,
+		"adsDomains":   sshWsCountLines("/var/lib/ssh-ws/lists/ads.txt", &sshWsRoutingCountsCache.adsMtime, &sshWsRoutingCountsCache.ads),
+		"adultDomains": sshWsCountLines("/var/lib/ssh-ws/lists/adult.txt", &sshWsRoutingCountsCache.adultMtime, &sshWsRoutingCountsCache.adult),
+		"allowed":      allowed,
+		"blocked":      blocked,
+		"lastBlocked":  lastBlocked,
+		"rules":        rules,
+	}
+}
+
 func sshWsListUsers() ([]sshWsUser, error) {
 	g, err := sshWsEnsureGroup()
 	if err != nil {
@@ -598,6 +703,7 @@ func (a *SshWsController) list(c *gin.Context) {
 		"banner":      sshWsBanner(),
 		"trafficUp":   trafficUp,
 		"trafficDown": trafficDown,
+		"routing":     sshWsRoutingState(),
 	}, nil)
 }
 
@@ -1094,4 +1200,87 @@ func (a *SshWsController) banner(c *gin.Context) {
 		msg = "Banner quitado"
 	}
 	jsonMsgObj(c, msg, gin.H{"banner": sshWsBanner()}, nil)
+}
+
+// routing guarda los interruptores de enrutamiento SSH desde el panel.
+func (a *SshWsController) routing(c *gin.Context) {
+	req := sshWsBind(c)
+	if req.Routing == nil {
+		jsonMsg(c, "Falta el enrutamiento", errors.New("missing routing"))
+		return
+	}
+	if !sshWsHelper(c) {
+		return
+	}
+	args := []string{"routing-set"}
+	add := func(key string, v *bool) {
+		if v != nil {
+			val := "0"
+			if *v {
+				val = "1"
+			}
+			args = append(args, key+"="+val)
+		}
+	}
+	add("enabled", req.Routing.Enabled)
+	add("ads", req.Routing.Ads)
+	add("adult", req.Routing.Adult)
+	add("social", req.Routing.Social)
+	add("streaming", req.Routing.Streaming)
+	add("p2p", req.Routing.P2p)
+	add("private", req.Routing.Private)
+	if len(args) == 1 {
+		jsonMsg(c, "Sin cambios", errors.New("no routing fields"))
+		return
+	}
+	if err := sshWsRun("", "/usr/local/bin/sshws", args...); err != nil {
+		jsonMsg(c, "No se pudo guardar el enrutamiento", err)
+		return
+	}
+	jsonMsgObj(c, "Enrutamiento guardado", gin.H{"routing": sshWsRoutingState()}, nil)
+}
+
+var sshWsRuleRe = regexp.MustCompile(`^!?([a-z0-9_-]+(\.[a-z0-9_-]+)+|\d{1,3}(\.\d{1,3}){3}(/\d{1,2})?|[0-9a-f:]+(/\d{1,3})?)$`)
+
+// routingRules guarda las reglas personalizadas: una por linea, dominio
+// o IP/CIDR para bloquear, !dominio para permitir (permitir gana).
+func (a *SshWsController) routingRules(c *gin.Context) {
+	req := sshWsBind(c)
+	if req.Rules == nil {
+		jsonMsg(c, "Faltan las reglas", errors.New("missing rules"))
+		return
+	}
+	text := strings.ReplaceAll(*req.Rules, "\r\n", "\n")
+	text = strings.ReplaceAll(text, "\r", "\n")
+	if len(text) > 20000 {
+		jsonMsg(c, "Reglas demasiado largas (maximo 20000 caracteres)", errors.New("rules too long"))
+		return
+	}
+	lines := strings.Split(text, "\n")
+	if len(lines) > 1000 {
+		jsonMsg(c, "Demasiadas reglas (maximo 1000 lineas)", errors.New("too many rules"))
+		return
+	}
+	for _, line := range lines {
+		t := strings.TrimSpace(strings.ToLower(line))
+		if t == "" || strings.HasPrefix(t, "#") {
+			continue
+		}
+		if !sshWsRuleRe.MatchString(t) {
+			jsonMsg(c, "Regla invalida: "+line+" (dominio o IP/CIDR, !dominio para permitir)", errors.New("invalid rule"))
+			return
+		}
+	}
+	if !sshWsHelper(c) {
+		return
+	}
+	stdin := text
+	if stdin != "" && !strings.HasSuffix(stdin, "\n") {
+		stdin += "\n"
+	}
+	if err := sshWsRun(stdin, "/usr/local/bin/sshws", "routing-rules-set"); err != nil {
+		jsonMsg(c, "No se pudieron guardar las reglas", err)
+		return
+	}
+	jsonMsgObj(c, "Reglas guardadas", gin.H{"routing": sshWsRoutingState()}, nil)
 }

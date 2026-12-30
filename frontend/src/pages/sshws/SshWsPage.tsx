@@ -64,6 +64,23 @@ interface SshWsPortState {
   enabled: boolean;
 }
 
+interface SshWsRouting {
+  enabled: boolean;
+  ads: boolean;
+  adult: boolean;
+  social: boolean;
+  streaming: boolean;
+  p2p: boolean;
+  private: boolean;
+  active?: boolean;
+  adsDomains?: number;
+  adultDomains?: number;
+  allowed?: number;
+  blocked?: number;
+  lastBlocked?: string[];
+  rules?: string;
+}
+
 interface SshWsList {
   users: SshWsUser[];
   host: string;
@@ -72,6 +89,7 @@ interface SshWsList {
   banner?: string;
   trafficUp?: number;
   trafficDown?: number;
+  routing?: SshWsRouting;
 }
 
 function formatBytes(bytes?: number): string {
@@ -109,6 +127,10 @@ export default function SshWsPage() {
   const bannerDirtyRef = useRef(false);
   const [trafficUp, setTrafficUp] = useState(0);
   const [trafficDown, setTrafficDown] = useState(0);
+  const [routing, setRouting] = useState<SshWsRouting | null>(null);
+  const [rules, setRules] = useState('');
+  const [rulesDirty, setRulesDirty] = useState(false);
+  const rulesDirtyRef = useRef(false);
 
   const load = useCallback(async (showSpinner = true) => {
     if (showSpinner) setLoading(true);
@@ -123,6 +145,10 @@ export default function SshWsPage() {
       setTrafficUp(msg.obj.trafficUp ?? 0);
       setTrafficDown(msg.obj.trafficDown ?? 0);
       if (!bannerDirtyRef.current) setBanner(msg.obj.banner ?? '');
+      if (msg.obj.routing) {
+        setRouting(msg.obj.routing);
+        if (!rulesDirtyRef.current) setRules(msg.obj.routing.rules ?? '');
+      }
     } else {
       messageApi.error(msg?.msg || 'No se pudieron cargar los usuarios');
     }
@@ -214,6 +240,30 @@ export default function SshWsPage() {
 
   const onToggle = async (target: number, enabled: boolean) => {
     await act('/panel/api/sshws/toggle', { port: target, enabled });
+  };
+
+  const onRouting = async (key: keyof SshWsRouting, value: boolean) => {
+    if (!routing) return;
+    const next = { ...routing, [key]: value };
+    setRouting(next);
+    await act('/panel/api/sshws/routing', {
+      routing: {
+        enabled: next.enabled,
+        ads: next.ads,
+        adult: next.adult,
+        social: next.social,
+        streaming: next.streaming,
+        p2p: next.p2p,
+        private: next.private,
+      },
+    });
+  };
+
+  const onSaveRules = async () => {
+    if (await act('/panel/api/sshws/routing-rules', { rules })) {
+      rulesDirtyRef.current = false;
+      setRulesDirty(false);
+    }
   };
 
   const onSaveBanner = async () => {
@@ -383,6 +433,81 @@ export default function SshWsPage() {
                         </Space>
                       ) : null}
                     </Space>
+                    {routing ? (
+                      <Space direction="vertical" size={8} style={{ marginTop: 16, width: '100%' }}>
+                        <Typography.Text strong>Enrutamiento SSH</Typography.Text>
+                        <Space wrap>
+                          <Switch
+                            checked={routing.enabled}
+                            loading={busy}
+                            onChange={(v) => void onRouting('enabled', v)}
+                          />
+                          <Typography.Text>Enrutamiento activado</Typography.Text>
+                          {routing.active ? (
+                            <Tag color="green">Servicio activo</Tag>
+                          ) : (
+                            <Tag color="orange">Servicio inactivo</Tag>
+                          )}
+                        </Space>
+                        {(
+                          [
+                            ['ads', 'Bloquear anuncios y malware'],
+                            ['adult', 'Bloquear adultos'],
+                            ['social', 'Bloquear redes sociales'],
+                            ['streaming', 'Bloquear streaming'],
+                            ['p2p', 'Bloquear P2P / torrent'],
+                            ['private', 'Permitir red local (router)'],
+                          ] as [keyof SshWsRouting, string][]
+                        ).map(([key, label]) => (
+                          <Space key={key} wrap>
+                            <Switch
+                              checked={!!routing[key]}
+                              loading={busy}
+                              disabled={!routing.enabled}
+                              onChange={(v) => void onRouting(key, v)}
+                            />
+                            <Typography.Text>{label}</Typography.Text>
+                          </Space>
+                        ))}
+                        <Typography.Text type="secondary">
+                          Permitidas: {routing.allowed ?? 0} · Bloqueadas: {routing.blocked ?? 0}
+                          {' · '}Lista anuncios: {(routing.adsDomains ?? 0).toLocaleString()} dominios
+                          {' · '}Lista adultos: {(routing.adultDomains ?? 0).toLocaleString()} dominios
+                        </Typography.Text>
+                        {routing.lastBlocked && routing.lastBlocked.length > 0 ? (
+                          <Typography.Text type="secondary">
+                            Últimos bloqueados: {routing.lastBlocked.slice(-5).join(' · ')}
+                          </Typography.Text>
+                        ) : null}
+                        <Typography.Text strong>Reglas personalizadas</Typography.Text>
+                        <Input.TextArea
+                          value={rules}
+                          onChange={(e) => {
+                            setRules(e.target.value);
+                            rulesDirtyRef.current = true;
+                            setRulesDirty(true);
+                          }}
+                          rows={5}
+                          maxLength={20000}
+                          showCount
+                          placeholder={'ejemplo.com\n!permitido.com'}
+                        />
+                        <Space wrap>
+                          <Button
+                            type="primary"
+                            icon={<SaveOutlined aria-hidden />}
+                            loading={busy}
+                            disabled={!rulesDirty}
+                            onClick={() => void onSaveRules()}
+                          >
+                            Guardar reglas
+                          </Button>
+                          <Typography.Text type="secondary">
+                            Una por línea: dominio o IP/CIDR para bloquear, !dominio para permitir
+                          </Typography.Text>
+                        </Space>
+                      </Space>
+                    ) : null}
                   </Card>
                 </Col>
 
