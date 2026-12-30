@@ -76,7 +76,6 @@ export default function SshWsPage() {
   const [portStates, setPortStates] = useState<SshWsPortState[]>([]);
   const [host, setHost] = useState('');
   const [port, setPort] = useState<number>(8080);
-  const [newPort, setNewPort] = useState<number | null>(null);
   const [editPorts, setEditPorts] = useState<Record<number, number | null>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -156,15 +155,6 @@ export default function SshWsPage() {
         return next;
       });
     }
-  };
-
-  const onAddPort = async () => {
-    if (!newPort) return;
-    if (await act('/panel/api/sshws/port-add', { port: newPort })) setNewPort(null);
-  };
-
-  const onDeletePort = async (target: number) => {
-    await act('/panel/api/sshws/port-delete', { port: target });
   };
 
   const onToggle = async (target: number, enabled: boolean) => {
@@ -262,38 +252,8 @@ export default function SshWsPage() {
                           >
                             Cambiar
                           </Button>
-                          <Popconfirm
-                            title={`¿Quitar el puerto ${st.port}?`}
-                            okText="Quitar"
-                            okType="danger"
-                            cancelText="Cancelar"
-                            onConfirm={() => void onDeletePort(st.port)}
-                          >
-                            <Button danger icon={<DeleteOutlined aria-hidden />}>
-                              Quitar
-                            </Button>
-                          </Popconfirm>
                         </Space>
                       ))}
-                      <Space wrap>
-                        <InputNumber
-                          min={1}
-                          max={65535}
-                          placeholder="Puerto"
-                          value={newPort}
-                          onChange={(v) => setNewPort(typeof v === 'number' ? v : null)}
-                          style={{ width: 120 }}
-                        />
-                        <Button
-                          type="primary"
-                          icon={<PlusOutlined aria-hidden />}
-                          loading={busy}
-                          disabled={!newPort}
-                          onClick={() => void onAddPort()}
-                        >
-                          Agregar puerto
-                        </Button>
-                      </Space>
                     </Space>
                   </Card>
                 </Col>

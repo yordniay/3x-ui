@@ -3,9 +3,10 @@ package controller
 // NET-SERVIC: gestión de usuarios VPN SSH WebSocket desde el panel.
 // Los usuarios son cuentas del sistema en el grupo "sshws", sin shell
 // (/bin/false), pensadas solo para túnel SSH. Los puertos WebSocket los
-// sirve el servicio ssh-ws del servidor: SOLO puertos manuales que el
-// operador agrega/configura en el panel (directo al 22, encabezado
-// 101, sin payload; 8080 desactivado por defecto). Sin puertos fijos.
+// sirve el servicio ssh-ws del servidor: SOLO el puerto manual
+// existente que el operador activa/configura en el panel (directo al
+// 22, encabezado 101, sin payload; desactivado por defecto). Sin
+// puertos fijos y sin opción de agregar puertos.
 // Se gestionan reutilizando el comando sshws del servidor, que valida,
 // reinicia ssh-ws, verifica el 101 y revierte si falla.
 // Solo acepta sesión del panel: ningún token de API puede crear usuarios SSH.
@@ -57,8 +58,6 @@ func (a *SshWsController) initRouter(g *gin.RouterGroup) {
 	g.POST("/unblock", a.unblock)
 	g.POST("/delete", a.delete)
 	g.POST("/port", a.port)
-	g.POST("/port-add", a.portAdd)
-	g.POST("/port-delete", a.portDelete)
 	g.POST("/toggle", a.toggle)
 	g.POST("/sync-v2", a.syncV2)
 }
@@ -638,47 +637,6 @@ func (a *SshWsController) port(c *gin.Context) {
 		return
 	}
 	jsonMsgObj(c, fmt.Sprintf("Puerto cambiado a %d", req.Port), gin.H{
-		"port": sshWsCurrentPort(), "portStates": sshWsPortStates(),
-	}, nil)
-}
-
-// portAdd agrega un puerto manual nuevo, desactivado por defecto.
-func (a *SshWsController) portAdd(c *gin.Context) {
-	req := sshWsBind(c)
-	if req.Port < 1 || req.Port > 65535 {
-		jsonMsg(c, "Puerto inválido (1-65535)", errors.New("invalid port"))
-		return
-	}
-	if sshWsReservedPort(c, req.Port) {
-		return
-	}
-	if !sshWsHelper(c) {
-		return
-	}
-	if err := sshWsRun("", "/usr/local/bin/sshws", "puerto-add", strconv.Itoa(req.Port)); err != nil {
-		jsonMsg(c, "No se pudo agregar el puerto", err)
-		return
-	}
-	jsonMsgObj(c, fmt.Sprintf("Puerto %d agregado", req.Port), gin.H{
-		"port": sshWsCurrentPort(), "portStates": sshWsPortStates(),
-	}, nil)
-}
-
-// portDelete quita un puerto manual de la lista.
-func (a *SshWsController) portDelete(c *gin.Context) {
-	req := sshWsBind(c)
-	if req.Port < 1 || req.Port > 65535 {
-		jsonMsg(c, "Puerto inválido (1-65535)", errors.New("invalid port"))
-		return
-	}
-	if !sshWsHelper(c) {
-		return
-	}
-	if err := sshWsRun("", "/usr/local/bin/sshws", "puerto-del", strconv.Itoa(req.Port)); err != nil {
-		jsonMsg(c, "No se pudo quitar el puerto", err)
-		return
-	}
-	jsonMsgObj(c, fmt.Sprintf("Puerto %d quitado", req.Port), gin.H{
 		"port": sshWsCurrentPort(), "portStates": sshWsPortStates(),
 	}, nil)
 }
