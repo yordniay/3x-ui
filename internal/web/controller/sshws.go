@@ -367,22 +367,10 @@ func sshWsCfgPort(cfg map[string]string, key string, def int) int {
 func sshWsPortStates() []sshWsPortState {
 	cfg := sshWsConfig()
 	return []sshWsPortState{
-		{Key: "main", Label: "Manual (directo al 22, encabezado 101, sin payload)", Port: sshWsCfgPort(cfg, "PORT", 8080), Enabled: cfg["ENABLE_PORT"] == "1"},
-		{Key: "alt", Label: "Sin payload", Port: sshWsCfgPort(cfg, "PORT_ALT", 8880), Enabled: cfg["ENABLE_ALT"] == "1"},
+		{Key: "main", Label: "Manual", Port: sshWsCfgPort(cfg, "PORT", 8080), Enabled: cfg["ENABLE_PORT"] == "1"},
+		{Key: "alt", Label: "", Port: sshWsCfgPort(cfg, "PORT_ALT", 8880), Enabled: cfg["ENABLE_ALT"] == "1"},
 		{Key: "tls", Label: "TLS (WSS)", Port: sshWsCfgPort(cfg, "PORT_TLS", 2087), Enabled: cfg["ENABLE_TLS"] == "1"},
 	}
-}
-
-func sshWsPortsText() string {
-	parts := []string{}
-	for _, st := range sshWsPortStates() {
-		estado := "desactivado"
-		if st.Enabled {
-			estado = "activado"
-		}
-		parts = append(parts, fmt.Sprintf("%d %s (%s)", st.Port, st.Label, estado))
-	}
-	return strings.Join(parts, " | ")
 }
 
 func sshWsV2Users() []sshWsV2User {
@@ -410,8 +398,6 @@ func sshWsInfo(c *gin.Context, username, password, expiry string) gin.H {
 		"expiry":   expiry,
 		"host":     host,
 		"port":     sshWsCurrentPort(),
-		"ports":    sshWsPortsText(),
-		"payload":  "",
 	}
 }
 
@@ -421,14 +407,22 @@ func (a *SshWsController) list(c *gin.Context) {
 		jsonMsg(c, "No se pudieron listar los usuarios SSH WebSocket", err)
 		return
 	}
+	// Los usuarios V2 sincronizados no se muestran en el panel.
+	v2Names := map[string]bool{}
+	for _, u := range sshWsV2Users() {
+		v2Names[u.Username] = true
+	}
+	visibles := []sshWsUser{}
+	for _, u := range users {
+		if !v2Names[u.Username] {
+			visibles = append(visibles, u)
+		}
+	}
 	jsonObj(c, gin.H{
-		"users":   users,
-		"host":    sshWsHost(c),
-		"port":    sshWsCurrentPort(),
-		"ports":      sshWsPortsText(),
+		"users":      visibles,
+		"host":       sshWsHost(c),
+		"port":       sshWsCurrentPort(),
 		"portStates": sshWsPortStates(),
-		"v2Users":    sshWsV2Users(),
-		"payload":    "",
 	}, nil)
 }
 
@@ -608,8 +602,6 @@ func (a *SshWsController) port(c *gin.Context) {
 	if req.Port == sshWsCurrentPort() {
 		jsonMsgObj(c, "Ya está en ese puerto", gin.H{
 			"port":    req.Port,
-			"ports":   sshWsPortsText(),
-			"payload": "",
 		}, nil)
 		return
 	}
@@ -625,15 +617,11 @@ func (a *SshWsController) port(c *gin.Context) {
 		jsonMsg(c, "El puerto no quedó aplicado", fmt.Errorf("port is %d", got))
 		return
 	}
-	jsonMsgObj(c, fmt.Sprintf("Puerto cambiado a %d (directo al 22, encabezado 101, sin payload)", req.Port), gin.H{
+	jsonMsgObj(c, fmt.Sprintf("Puerto cambiado a %d", req.Port), gin.H{
 		"port":    req.Port,
-		"ports":      sshWsPortsText(),
 		"portStates": sshWsPortStates(),
-		"v2Users":    sshWsV2Users(),
-		"payload":    "",
 	}, nil)
 }
-
 
 // toggle activa/desactiva un puerto SSH desde el panel. Por defecto
 // todos están desactivados; solo escucha el que el operador active.
@@ -666,15 +654,13 @@ func (a *SshWsController) toggle(c *gin.Context) {
 			return
 		}
 	}
-	verbo := "desactivado"
+	verbo := "Desactivado"
 	if *req.Enabled {
-		verbo = "activado"
+		verbo = "Activado"
 	}
-	jsonMsgObj(c, fmt.Sprintf("Puerto SSH %s %s", which, verbo), gin.H{
+	jsonMsgObj(c, verbo, gin.H{
 		"port":       sshWsCurrentPort(),
-		"ports":      sshWsPortsText(),
 		"portStates": sshWsPortStates(),
-		"payload":    "",
 	}, nil)
 }
 
@@ -689,7 +675,5 @@ func (a *SshWsController) syncV2(c *gin.Context) {
 		jsonMsg(c, "No se pudieron sincronizar los usuarios V2", err)
 		return
 	}
-	jsonMsgObj(c, "Usuarios V2 sincronizados con SSH", gin.H{
-		"v2Users": sshWsV2Users(),
-	}, nil)
+	jsonMsgObj(c, "Sincronizado", gin.H{}, nil)
 }
