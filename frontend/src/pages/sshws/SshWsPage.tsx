@@ -22,13 +22,10 @@ import {
 import {
   CopyOutlined,
   DeleteOutlined,
-  KeyOutlined,
-  LockOutlined,
+  EditOutlined,
   PlusOutlined,
-  DashboardOutlined,
   ReloadOutlined,
   ThunderboltOutlined,
-  UnlockOutlined,
 } from '@ant-design/icons';
 
 import { useTheme } from '@/hooks/useTheme';
@@ -83,12 +80,10 @@ export default function SshWsPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
-  const [renewUser, setRenewUser] = useState<SshWsUser | null>(null);
-  const [speedUser, setSpeedUser] = useState<SshWsUser | null>(null);
+  const [editUser, setEditUser] = useState<SshWsUser | null>(null);
   const [info, setInfo] = useState<SshWsInfo | null>(null);
   const [createForm] = Form.useForm();
-  const [renewForm] = Form.useForm();
-  const [speedForm] = Form.useForm();
+  const [editForm] = Form.useForm();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -141,24 +136,34 @@ export default function SshWsPage() {
     }
   };
 
-  const onRenew = async () => {
-    if (!renewUser) return;
-    const values = await renewForm.validateFields();
-    const ok = await act('/panel/api/sshws/renew', {
-      username: renewUser.username,
-      days: values.days ?? 30,
+  const openEdit = (u: SshWsUser) => {
+    let days = 0;
+    if (u.expiry) {
+      const diff = new Date(`${u.expiry}T00:00:00Z`).getTime() - Date.now();
+      days = Math.max(0, Math.ceil(diff / 86400000));
+    }
+    editForm.setFieldsValue({
+      username: u.username,
+      password: '',
+      editDays: days,
+      speedMbps: u.speedMbps ?? 0,
+      blocked: u.blocked,
     });
-    if (ok) setRenewUser(null);
+    setEditUser(u);
   };
 
-  const onSpeed = async () => {
-    if (!speedUser) return;
-    const values = await speedForm.validateFields();
-    const ok = await act('/panel/api/sshws/speed', {
-      username: speedUser.username,
+  const onEdit = async () => {
+    if (!editUser) return;
+    const values = await editForm.validateFields();
+    const ok = await act('/panel/api/sshws/edit', {
+      username: editUser.username,
+      newUsername: values.username,
+      password: values.password || '',
+      editDays: values.editDays ?? 0,
       speedMbps: values.speedMbps ?? 0,
+      blocked: !!values.blocked,
     });
-    if (ok) setSpeedUser(null);
+    if (ok) setEditUser(null);
   };
 
   const onChangePort = async (oldPort: number) => {
@@ -308,56 +313,12 @@ export default function SshWsPage() {
                         <Space wrap>
                           <Button
                             size="small"
-                            onClick={() => {
-                              renewForm.setFieldsValue({ days: 30 });
-                              setRenewUser(u);
-                            }}
+                            type="primary"
+                            icon={<EditOutlined aria-hidden />}
+                            onClick={() => openEdit(u)}
                           >
-                            Renovar
+                            Editar
                           </Button>
-                          <Button
-                            size="small"
-                            icon={<DashboardOutlined aria-hidden />}
-                            onClick={() => {
-                              speedForm.setFieldsValue({ speedMbps: u.speedMbps ?? 0 });
-                              setSpeedUser(u);
-                            }}
-                          >
-                            Velocidad
-                          </Button>
-                          <Button
-                            size="small"
-                            icon={<KeyOutlined aria-hidden />}
-                            loading={busy}
-                            onClick={() =>
-                              void act('/panel/api/sshws/password', { username: u.username })
-                            }
-                          >
-                            Nueva clave
-                          </Button>
-                          {u.blocked ? (
-                            <Button
-                              size="small"
-                              icon={<UnlockOutlined aria-hidden />}
-                              loading={busy}
-                              onClick={() =>
-                                void act('/panel/api/sshws/unblock', { username: u.username })
-                              }
-                            >
-                              Desbloquear
-                            </Button>
-                          ) : (
-                            <Button
-                              size="small"
-                              icon={<LockOutlined aria-hidden />}
-                              loading={busy}
-                              onClick={() =>
-                                void act('/panel/api/sshws/block', { username: u.username })
-                              }
-                            >
-                              Bloquear
-                            </Button>
-                          )}
                           <Popconfirm
                             title={`¿Eliminar a ${u.username}?`}
                             okText="Eliminar"
@@ -417,33 +378,39 @@ export default function SshWsPage() {
         </Modal>
 
         <Modal
-          title={renewUser ? `Renovar a ${renewUser.username}` : 'Renovar'}
-          open={renewUser !== null}
-          onOk={() => void onRenew()}
-          onCancel={() => setRenewUser(null)}
-          okText="Renovar"
-          cancelText="Cancelar"
-          confirmLoading={busy}
-        >
-          <Form form={renewForm} layout="vertical" initialValues={{ days: 30 }}>
-            <Form.Item name="days" label="Días a sumar">
-              <InputNumber min={1} max={3650} style={{ width: '100%' }} />
-            </Form.Item>
-          </Form>
-        </Modal>
-
-        <Modal
-          title={speedUser ? `Velocidad de ${speedUser.username}` : 'Velocidad'}
-          open={speedUser !== null}
-          onOk={() => void onSpeed()}
-          onCancel={() => setSpeedUser(null)}
+          title={editUser ? `Editar a ${editUser.username}` : 'Editar'}
+          open={editUser !== null}
+          onOk={() => void onEdit()}
+          onCancel={() => setEditUser(null)}
           okText="Guardar"
           cancelText="Cancelar"
           confirmLoading={busy}
         >
-          <Form form={speedForm} layout="vertical">
+          <Form form={editForm} layout="vertical">
+            <Form.Item
+              name="username"
+              label="Usuario"
+              rules={[
+                { required: true, message: 'Pon el usuario' },
+                {
+                  pattern: /^[a-z_][a-z0-9_-]{2,31}$/,
+                  message: 'Minúsculas, números, - o _, 3-32 caracteres',
+                },
+              ]}
+            >
+              <Input autoComplete="off" />
+            </Form.Item>
+            <Form.Item name="password" label="Clave (vacío = no cambiar)">
+              <Input placeholder="Sin cambio" autoComplete="off" />
+            </Form.Item>
+            <Form.Item name="editDays" label="Días restantes (0 = sin vencimiento)">
+              <InputNumber min={0} max={3650} style={{ width: '100%' }} />
+            </Form.Item>
             <Form.Item name="speedMbps" label="Velocidad (Mbps, 0 = sin límite)">
               <InputNumber min={0} max={10000} step={0.5} style={{ width: '100%' }} />
+            </Form.Item>
+            <Form.Item name="blocked" label="Bloqueado" valuePropName="checked">
+              <Switch />
             </Form.Item>
           </Form>
         </Modal>

@@ -52,6 +52,7 @@ func (a *SshWsController) initRouter(g *gin.RouterGroup) {
 	g.Use(a.requirePanelSession)
 	g.GET("/list", a.list)
 	g.POST("/create", a.create)
+	g.POST("/edit", a.edit)
 	g.POST("/renew", a.renew)
 	g.POST("/password", a.password)
 	g.POST("/block", a.block)
@@ -92,6 +93,9 @@ type sshWsRequest struct {
 	Which    string `json:"which" form:"which"`
 	Enabled  *bool    `json:"enabled" form:"enabled"`
 	SpeedMbps *float64 `json:"speedMbps" form:"speedMbps"`
+	NewUsername string `json:"newUsername" form:"newUsername"`
+	EditDays *int     `json:"editDays" form:"editDays"`
+	Blocked  *bool    `json:"blocked" form:"blocked"`
 }
 
 type sshWsPortState struct {
@@ -117,6 +121,7 @@ func sshWsBind(c *gin.Context) sshWsRequest {
 		_ = c.ShouldBindJSON(&req)
 	}
 	req.Username = strings.TrimSpace(strings.ToLower(req.Username))
+	req.NewUsername = strings.TrimSpace(strings.ToLower(req.NewUsername))
 	return req
 }
 
@@ -567,6 +572,122 @@ func (a *SshWsController) create(c *gin.Context) {
 		}
 	}
 	jsonMsgObj(c, "Usuario SSH WebSocket creado", sshWsInfo(c, req.Username, password, expiry), nil)
+}
+
+
+// edit edita un cliente SSH completo desde el panel: usuario (renombrar),
+// clave (vacia = no cambiar), dias restantes (0 = sin vencimiento),
+// velocidad y bloqueado. Solo clientes manuales visibles: los V2
+// sincronizados se gestionan desde su cliente V2.
+func (a *SshWsController) edit(c *gin.Context) {
+	req := sshWsBind(c)
+	if !sshWsIsMember(req.Username) {
+		jsonMsg(c, "No es un usuario SSH WebSocket", errors.New("not sshws user"))
+		return
+	}
+	for _, u := range sshWsV2Users() {
+		if u.Username == req.Username {
+			jsonMsg(c, "Ese cliente se sincroniza desde V2; editalo en su cliente V2", errors.New("v2 synced user"))
+			return
+		}
+	}
+	newName := req.NewUsername
+	if newName == "" {
+		newName = req.Username
+	}
+	if !sshWsUsernameRe.MatchString(newName) {
+		jsonMsg(c, "Usuario inválido: minúsculas, números, - o _, 3-32 caracteres", errors.New("invalid username"))
+		return
+	}
+	if newName != req.Username {
+		if _, err := user.Lookup(newName); err == nil {
+			jsonMsg(c, "Ese usuario ya existe", errors.New("user exists"))
+			return
+		}
+	}
+	password := req.Password
+	if password != "" && !sshWsValidPassword(password) {
+		jsonMsg(c, "Clave inválida (mínimo 4 caracteres, sin : ni saltos)", errors.New("invalid password"))
+		return
+	}
+	if req.EditDays != nil && (*req.EditDays < 0 || *req.EditDays > 3650) {
+		jsonMsg(c, "Días inválidos (0 = sin vencimiento, máximo 3650)", errors.New("invalid days"))
+		return
+	}
+	if req.SpeedMbps != nil && !sshWsValidSpeed(c, *req.SpeedMbps) {
+		return
+	}
+	currentSpeed := sshWsSpeedLimits()[req.Username]
+	speedChanged := req.SpeedMbps != nil && *req.SpeedMbps != currentSpeed
+	if (speedChanged || newName != req.Username) && currentSpeed > 0 && !sshWsHelper(c) {
+		return
+	}
+	if speedChanged && !sshWsHelper(c) {
+		return
+	}
+	// Renombrar primero; si esta conectado hay que cortar sus sesiones,
+	// porque usermod no renombra un usuario en uso.
+	if newName != req.Username {
+		_ = sshWsRun("", "pkill", "-u", req.Username)
+		time.Sleep(time.Second)
+		if err := sshWsRun("", "usermod", "-l", newName, req.Username); err != nil {
+			jsonMsg(c, "No se pudo renombrar el usuario", err)
+			return
+		}
+		if currentSpeed > 0 {
+			_ = sshWsSetSpeed(req.Username, 0)
+			_ = sshWsSetSpeed(newName, currentSpeed)
+		}
+	}
+	if password != "" {
+		if err := sshWsRun(newName+":"+password+"\n", "chpasswd"); err != nil {
+			jsonMsg(c, "No se pudo cambiar la clave", err)
+			return
+		}
+	}
+	if req.EditDays != nil {
+		shadowExpiry := "-1"
+		if *req.EditDays > 0 {
+			shadowExpiry = time.Now().UTC().AddDate(0, 0, *req.EditDays+1).Format("2006-01-02")
+		}
+		if err := sshWsRun("", "chage", "-E", shadowExpiry, newName); err != nil {
+			jsonMsg(c, "No se pudo cambiar el vencimiento", err)
+			return
+		}
+	}
+	if speedChanged {
+		if err := sshWsSetSpeed(newName, *req.SpeedMbps); err != nil {
+			jsonMsg(c, "No se pudo poner el limite de velocidad", err)
+			return
+		}
+	}
+	// Bloqueo al final: chpasswd quitaria el ! del hash.
+	if req.Blocked != nil {
+		hash, _ := sshWsShadow(newName)
+		blocked := strings.HasPrefix(hash, "!") || strings.HasPrefix(hash, "*")
+		if *req.Blocked && !blocked {
+			if err := sshWsRun("", "usermod", "-L", newName); err != nil {
+				jsonMsg(c, "No se pudo bloquear", err)
+				return
+			}
+			_ = sshWsRun("", "pkill", "-u", newName)
+		} else if !*req.Blocked && blocked {
+			if err := sshWsRun("", "usermod", "-U", newName); err != nil {
+				jsonMsg(c, "No se pudo desbloquear", err)
+				return
+			}
+		}
+	}
+	_, shadowDays := sshWsShadow(newName)
+	expiry := sshWsDisplayExpiry(shadowDays)
+	if password != "" {
+		jsonMsgObj(c, "Cliente editado", sshWsInfo(c, newName, password, expiry), nil)
+		return
+	}
+	jsonMsgObj(c, "Cliente editado", gin.H{
+		"username": newName, "expiry": expiry,
+		"speedMbps": sshWsSpeedLimits()[newName],
+	}, nil)
 }
 
 func (a *SshWsController) renew(c *gin.Context) {
