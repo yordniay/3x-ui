@@ -142,6 +142,7 @@ interface SshWsList {
   port: number;
   portStates?: SshWsPortState[];
   banner?: string;
+  bannerEnabled?: boolean;
   trafficUp?: number;
   trafficDown?: number;
   routing?: SshWsRouting;
@@ -200,6 +201,7 @@ export default function SshWsPage() {
   const [createForm] = Form.useForm();
   const [editForm] = Form.useForm();
   const [banner, setBanner] = useState('');
+  const [bannerEnabled, setBannerEnabled] = useState(true);
   const [bannerDirty, setBannerDirty] = useState(false);
   const bannerDirtyRef = useRef(false);
   const bannerRef = useRef('');
@@ -237,6 +239,7 @@ export default function SshWsPage() {
         bannerRef.current = msg.obj.banner ?? '';
         setBanner(bannerRef.current);
       }
+      setBannerEnabled(msg.obj.bannerEnabled !== false);
       if (msg.obj.routing) {
         setRouting(msg.obj.routing);
         if (!rulesDirtyRef.current) setRules(msg.obj.routing.rules ?? '');
@@ -566,6 +569,15 @@ export default function SshWsPage() {
     }
   };
 
+  // Interruptor del banner: apagado no sale nada al conectar (ni el
+  // automatico); el texto guardado se conserva para cuando se encienda.
+  const onToggleBanner = async (enabled: boolean) => {
+    setBannerEnabled(enabled);
+    if (!(await act('/panel/api/sshws/banner-enabled', { enabled }))) {
+      setBannerEnabled(!enabled);
+    }
+  };
+
   const daysLeft = (expiry?: string): number | null => {
     if (!expiry) return null;
     const diff = new Date(`${expiry}T00:00:00Z`).getTime() - Date.now();
@@ -706,9 +718,23 @@ export default function SshWsPage() {
                       ))}
                     </Space>
                     <Space direction="vertical" size={8} style={{ marginTop: 16, width: '100%' }}>
-                      <Typography.Text strong>
-                        Banner SSH (lo ve el cliente al conectar)
-                      </Typography.Text>
+                      <Space wrap>
+                        <Typography.Text strong>
+                          Banner SSH (lo ve el cliente al conectar)
+                        </Typography.Text>
+                        <Switch
+                          checked={bannerEnabled}
+                          loading={busy}
+                          checkedChildren="Encendido"
+                          unCheckedChildren="Apagado"
+                          onChange={(v) => void onToggleBanner(v)}
+                        />
+                      </Space>
+                      {!bannerEnabled ? (
+                        <Typography.Text type="secondary">
+                          Banner apagado: al conectar no sale nada, ni el automático. El texto guardado se conserva.
+                        </Typography.Text>
+                      ) : null}
                       <Input.TextArea
                         value={banner}
                         onChange={(e) => {
@@ -719,6 +745,7 @@ export default function SshWsPage() {
                           scheduleBannerSave(e.target.value);
                         }}
                         rows={6}
+                        disabled={!bannerEnabled}
                         maxLength={4000}
                         showCount
                         placeholder="Ej.: Bienvenido a NET-SERVIC"
@@ -728,6 +755,7 @@ export default function SshWsPage() {
                           type="primary"
                           icon={<SnippetsOutlined aria-hidden />}
                           loading={busy}
+                          disabled={!bannerEnabled}
                           onClick={() => void onPasteBanner()}
                         >
                           Pegar
@@ -743,7 +771,7 @@ export default function SshWsPage() {
                             danger
                             icon={<DeleteOutlined aria-hidden />}
                             loading={busy}
-                            disabled={!banner && !bannerDirty}
+                            disabled={!bannerEnabled || (!banner && !bannerDirty)}
                           >
                             Limpiar
                           </Button>

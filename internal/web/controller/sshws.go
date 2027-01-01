@@ -65,6 +65,7 @@ func (a *SshWsController) initRouter(g *gin.RouterGroup) {
 	g.POST("/speed", a.speed)
 	g.POST("/traffic-reset", a.trafficReset)
 	g.POST("/banner", a.banner)
+	g.POST("/banner-enabled", a.bannerEnabled)
 	g.POST("/routing", a.routing)
 	g.POST("/routing-rules", a.routingRules)
 	g.POST("/routing-rules-json", a.routingRulesJSON)
@@ -482,6 +483,24 @@ func sshWsBanner() string {
 	return strings.TrimRight(string(data), "\n")
 }
 
+// Interruptor del banner: /etc/ssh-ws-banner.conf ENABLED=1/0.
+// Apagado = sin banner al conectar (ni personalizado ni automatico);
+// el texto guardado se conserva y el Check User sigue aparte.
+// Sin archivo = encendido, como siempre.
+func sshWsBannerEnabled() bool {
+	data, err := os.ReadFile("/etc/ssh-ws-banner.conf")
+	if err != nil {
+		return true
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "ENABLED=") {
+			return strings.TrimSpace(strings.TrimPrefix(line, "ENABLED=")) != "0"
+		}
+	}
+	return true
+}
+
 // Enrutamiento SSH: bloquear anuncios/malware, adultos, redes sociales,
 // streaming, P2P y reglas personalizadas para los clientes SSH. Lo aplica
 // el servicio ssh-routing de la laptop (nftables + proxy transparente);
@@ -832,14 +851,15 @@ func (a *SshWsController) list(c *gin.Context) {
 		}
 	}
 	jsonObj(c, gin.H{
-		"users":       visibles,
-		"host":        sshWsHost(c),
-		"port":        sshWsCurrentPort(),
-		"portStates":  sshWsPortStates(),
-		"banner":      sshWsBanner(),
-		"trafficUp":   trafficUp,
-		"trafficDown": trafficDown,
-		"routing":     sshWsRoutingState(),
+		"users":         visibles,
+		"host":          sshWsHost(c),
+		"port":          sshWsCurrentPort(),
+		"portStates":    sshWsPortStates(),
+		"banner":        sshWsBanner(),
+		"bannerEnabled": sshWsBannerEnabled(),
+		"trafficUp":     trafficUp,
+		"trafficDown":   trafficDown,
+		"routing":       sshWsRoutingState(),
 	}, nil)
 }
 
@@ -1340,7 +1360,31 @@ func (a *SshWsController) banner(c *gin.Context) {
 	if strings.TrimSpace(text) == "" {
 		msg = "Banner quitado"
 	}
-	jsonMsgObj(c, msg, gin.H{"banner": sshWsBanner()}, nil)
+	jsonMsgObj(c, msg, gin.H{"banner": sshWsBanner(), "bannerEnabled": sshWsBannerEnabled()}, nil)
+}
+
+// bannerEnabled enciende/apaga el banner SSH sin borrar su texto:
+// apagado no sale nada al conectar, ni el automatico.
+func (a *SshWsController) bannerEnabled(c *gin.Context) {
+	req := sshWsBind(c)
+	if req.Enabled == nil {
+		jsonMsg(c, "Falta si el banner va encendido o apagado", errors.New("missing enabled"))
+		return
+	}
+	if !sshWsHelper(c) {
+		return
+	}
+	state := "off"
+	msg := "Banner apagado"
+	if *req.Enabled {
+		state = "on"
+		msg = "Banner encendido"
+	}
+	if err := sshWsRun("", "/usr/local/bin/sshws", "banner-enabled", state); err != nil {
+		jsonMsg(c, "No se pudo cambiar el banner", err)
+		return
+	}
+	jsonMsgObj(c, msg, gin.H{"banner": sshWsBanner(), "bannerEnabled": sshWsBannerEnabled()}, nil)
 }
 
 // routing guarda el enrutamiento SSH desde el panel: tipo de red, DNS,
