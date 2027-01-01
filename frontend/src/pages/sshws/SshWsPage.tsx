@@ -605,7 +605,7 @@ export default function SshWsPage() {
                         </Button>
                         <Popconfirm
                           title="¿Limpiar el banner?"
-                          description="Se borrará el texto y quedará sin banner."
+                          description="Se borrará el texto y saldrá el banner automático con los datos de cada cliente (rojo si está a vencer)."
                           okText="Limpiar"
                           cancelText="Cancelar"
                           onConfirm={() => void onClearBanner()}
@@ -620,8 +620,9 @@ export default function SshWsPage() {
                           </Button>
                         </Popconfirm>
                         <Typography.Text type="secondary">
-                          Vacío = sin banner · Variables: USER, EXP, DAYS, TRF, LIMIT
-                          (se reemplazan por los datos de cada cliente)
+                          Vacío = banner automático con los datos del Check User
+                          (rojo si el cliente está a vencer) · Variables: USER, EXP,
+                          DAYS, TRF, LIMIT (se reemplazan por los datos de cada cliente)
                         </Typography.Text>
                       </Space>
                       {host ? (
