@@ -23,6 +23,7 @@ import {
 } from 'antd';
 import {
   ApiOutlined,
+  BarChartOutlined,
   CloudOutlined,
   CopyOutlined,
   DeleteOutlined,
@@ -260,6 +261,20 @@ export default function SshWsPage() {
     },
     [load, messageApi],
   );
+
+  const onClearAllTraffic = async () => {
+    if (users.length === 0) return;
+    setBusy(true);
+    let ok = true;
+    for (const u of users) {
+      const msg = await HttpUtil.post<SshWsInfo>('/panel/api/sshws/traffic-reset', { username: u.username }, { silent: true });
+      if (!msg?.success) ok = false;
+    }
+    setBusy(false);
+    await load(false);
+    if (ok) messageApi.success('Tráfico general limpiado');
+    else messageApi.error('No se pudo limpiar todo el tráfico');
+  };
 
   const openCreate = () => {
     createForm.setFieldsValue({
@@ -1307,6 +1322,61 @@ export default function SshWsPage() {
                             ) : null}
                           </div>
                         ))}
+                          <div
+                            className="ssh-routing-card ssh-traffic-card"
+                            style={{
+                              marginTop: 14,
+                              border: '1px solid rgba(128,140,160,0.35)',
+                              borderRadius: 18,
+                              padding: '16px 18px',
+                              background: isDark ? 'rgba(20,24,34,0.85)' : 'rgba(245,247,252,0.9)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 10,
+                            }}
+                          >
+                            <span
+                              className="ssh-routing-card-icon"
+                              style={{
+                                width: 48,
+                                height: 48,
+                                borderRadius: 14,
+                                display: 'grid',
+                                placeItems: 'center',
+                                fontSize: 22,
+                                color: '#ce1126',
+                                background: 'rgba(206,17,38,0.15)',
+                                flexShrink: 0,
+                              }}
+                            >
+                              <BarChartOutlined aria-hidden />
+                            </span>
+                            <span className="ssh-routing-card-title" style={{ display: 'block', fontSize: 18, fontWeight: 700 }}>
+                              Tráfico general
+                            </span>
+                            <span className="ssh-routing-card-desc" style={{ display: 'block', opacity: 0.72 }}>
+                              Total: {formatBytes(trafficUp + trafficDown)} · ↑ {formatBytes(trafficUp)} · ↓ {formatBytes(trafficDown)}
+                            </span>
+                            <Popconfirm
+                              title="¿Limpiar todo el tráfico general?"
+                              description="Se reiniciarán los contadores de todos los clientes SSH."
+                              okText="Limpiar todo"
+                              okType="danger"
+                              cancelText="Cancelar"
+                              onConfirm={() => void onClearAllTraffic()}
+                            >
+                              <Button
+                                danger
+                                block
+                                icon={<DeleteOutlined aria-hidden />}
+                                loading={busy}
+                                disabled={users.length === 0 || trafficUp + trafficDown === 0}
+                                style={{ marginTop: 'auto' }}
+                              >
+                                Limpiar todo
+                              </Button>
+                            </Popconfirm>
+                          </div>
                         </div>
                       </div>
                     ) : null}
