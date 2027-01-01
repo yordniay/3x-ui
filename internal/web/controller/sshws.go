@@ -93,6 +93,7 @@ type sshWsUser struct {
 	Online    bool    `json:"online"`
 	Expired   bool    `json:"expired"`
 	SpeedMbps float64 `json:"speedMbps"`
+	MaxConnections int `json:"maxConnections"`
 	Tls       bool    `json:"tls"`
 	UpBytes   int64   `json:"upBytes"`
 	DownBytes int64   `json:"downBytes"`
@@ -108,6 +109,7 @@ type sshWsRequest struct {
 	Which    string `json:"which" form:"which"`
 	Enabled  *bool    `json:"enabled" form:"enabled"`
 	SpeedMbps *float64 `json:"speedMbps" form:"speedMbps"`
+	MaxConnections *int `json:"maxConnections" form:"maxConnections"`
 	NewUsername string `json:"newUsername" form:"newUsername"`
 	EditDays *int     `json:"editDays" form:"editDays"`
 	Blocked  *bool    `json:"blocked" form:"blocked"`
@@ -398,6 +400,44 @@ func sshWsSetSpeed(username string, mbps float64) error {
 		strconv.FormatFloat(mbps, 'f', -1, 64))
 }
 
+// Limite de conexiones simultaneas SSH por cliente:
+// /etc/ssh-ws-connections.conf con lineas usuario=numero (0 o ausente
+// = sin limite). Lo aplica el proxy ssh-ws al autenticar: si el
+// cliente ya tiene ese numero de conexiones abiertas, la nueva se
+// corta. Se programa al crear o editar el cliente en el panel.
+func sshWsConnLimits() map[string]int {
+	limits := map[string]int{}
+	data, err := os.ReadFile("/etc/ssh-ws-connections.conf")
+	if err != nil {
+		return limits
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if k, v, ok := strings.Cut(line, "="); ok {
+			if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && n > 0 {
+				limits[strings.TrimSpace(k)] = n
+			}
+		}
+	}
+	return limits
+}
+
+func sshWsValidConn(c *gin.Context, n int) bool {
+	if n < 0 || n > 100 {
+		jsonMsg(c, "Conexiones invalidas (0 = sin limite, maximo 100)", errors.New("invalid connections"))
+		return false
+	}
+	return true
+}
+
+func sshWsSetConn(username string, n int) error {
+	return sshWsRun("", "/usr/local/bin/sshws", "conexiones", username,
+		strconv.Itoa(n))
+}
+
 
 // Contador de trafico SSH por cliente: el proxy ssh-ws de la laptop
 // persiste subida/bajada en /var/lib/ssh-ws/traffic.conf
@@ -669,6 +709,7 @@ func sshWsListUsers() ([]sshWsUser, error) {
 	}
 	online := sshWsOnlineUids()
 	limits := sshWsSpeedLimits()
+	connLimits := sshWsConnLimits()
 	tlsTypes := sshWsTlsTypes()
 	traffic := sshWsTraffic()
 	passwords := sshWsPasswords()
@@ -688,6 +729,7 @@ func sshWsListUsers() ([]sshWsUser, error) {
 			Online:   online[u.Uid],
 			Expired:   expiry != "" && expiry < today,
 			SpeedMbps: limits[name],
+			MaxConnections: connLimits[name],
 			Tls:       tlsTypes[name],
 			UpBytes:   traffic[name][0],
 			DownBytes: traffic[name][1],
@@ -826,6 +868,7 @@ func sshWsInfo(c *gin.Context, username, password, expiry string) gin.H {
 		"host":      host,
 		"port":      sshWsCurrentPort(),
 		"speedMbps": sshWsSpeedLimits()[username],
+		"maxConnections": sshWsConnLimits()[username],
 		"tls":       sshWsTlsTypes()[username],
 	}
 }
@@ -887,8 +930,15 @@ func (a *SshWsController) create(c *gin.Context) {
 	if !sshWsValidSpeed(c, speed) {
 		return
 	}
+	maxConn := 0
+	if req.MaxConnections != nil {
+		maxConn = *req.MaxConnections
+	}
+	if !sshWsValidConn(c, maxConn) {
+		return
+	}
 	tls := req.Tls != nil && *req.Tls
-	if (speed > 0 || tls) && !sshWsHelper(c) {
+	if (speed > 0 || maxConn > 0 || tls) && !sshWsHelper(c) {
 		return
 	}
 	password := req.Password
@@ -924,6 +974,13 @@ func (a *SshWsController) create(c *gin.Context) {
 		if err := sshWsSetSpeed(req.Username, speed); err != nil {
 			_ = sshWsRun("", "userdel", req.Username)
 			jsonMsg(c, "No se pudo poner el limite de velocidad", err)
+			return
+		}
+	}
+	if maxConn > 0 {
+		if err := sshWsSetConn(req.Username, maxConn); err != nil {
+			_ = sshWsRun("", "userdel", req.Username)
+			jsonMsg(c, "No se pudo poner el limite de conexiones", err)
 			return
 		}
 	}
@@ -980,14 +1037,22 @@ func (a *SshWsController) edit(c *gin.Context) {
 	if req.SpeedMbps != nil && !sshWsValidSpeed(c, *req.SpeedMbps) {
 		return
 	}
+	if req.MaxConnections != nil && !sshWsValidConn(c, *req.MaxConnections) {
+		return
+	}
 	currentSpeed := sshWsSpeedLimits()[req.Username]
 	speedChanged := req.SpeedMbps != nil && *req.SpeedMbps != currentSpeed
+	currentConn := sshWsConnLimits()[req.Username]
+	connChanged := req.MaxConnections != nil && *req.MaxConnections != currentConn
 	currentTls := sshWsTlsTypes()[req.Username]
 	tlsChanged := req.Tls != nil && *req.Tls != currentTls
 	if (speedChanged || newName != req.Username) && currentSpeed > 0 && !sshWsHelper(c) {
 		return
 	}
-	if (speedChanged || tlsChanged) && !sshWsHelper(c) {
+	if (connChanged || newName != req.Username) && currentConn > 0 && !sshWsHelper(c) {
+		return
+	}
+	if (speedChanged || connChanged || tlsChanged) && !sshWsHelper(c) {
 		return
 	}
 	// Renombrar primero; si esta conectado hay que cortar sus sesiones,
@@ -998,6 +1063,9 @@ func (a *SshWsController) edit(c *gin.Context) {
 		if currentSpeed > 0 {
 			_ = sshWsSetSpeed(req.Username, 0)
 		}
+		if currentConn > 0 {
+			_ = sshWsRun("", "/usr/local/bin/sshws", "conexiones", req.Username, "borrar")
+		}
 		_ = sshWsRun("", "/usr/local/bin/sshws", "tipo", req.Username, "borrar")
 		_ = sshWsRun("", "/usr/local/bin/sshws", "trafico-mover", req.Username, newName)
 		_ = sshWsRun("", "pkill", "-u", req.Username)
@@ -1005,6 +1073,9 @@ func (a *SshWsController) edit(c *gin.Context) {
 		if err := sshWsRun("", "usermod", "-l", newName, req.Username); err != nil {
 			if currentSpeed > 0 {
 				_ = sshWsSetSpeed(req.Username, currentSpeed)
+			}
+			if currentConn > 0 {
+				_ = sshWsSetConn(req.Username, currentConn)
 			}
 			_ = sshWsSetTls(req.Username, currentTls)
 			_ = sshWsRun("", "/usr/local/bin/sshws", "trafico-mover", newName, req.Username)
@@ -1014,6 +1085,9 @@ func (a *SshWsController) edit(c *gin.Context) {
 		sshWsMovePassword(req.Username, newName)
 		if currentSpeed > 0 && !speedChanged {
 			_ = sshWsSetSpeed(newName, currentSpeed)
+		}
+		if currentConn > 0 && !connChanged {
+			_ = sshWsSetConn(newName, currentConn)
 		}
 		if !tlsChanged {
 			_ = sshWsSetTls(newName, currentTls)
@@ -1039,6 +1113,12 @@ func (a *SshWsController) edit(c *gin.Context) {
 	if speedChanged {
 		if err := sshWsSetSpeed(newName, *req.SpeedMbps); err != nil {
 			jsonMsg(c, "No se pudo poner el limite de velocidad", err)
+			return
+		}
+	}
+	if connChanged {
+		if err := sshWsSetConn(newName, *req.MaxConnections); err != nil {
+			jsonMsg(c, "No se pudo poner el limite de conexiones", err)
 			return
 		}
 	}
@@ -1076,6 +1156,7 @@ func (a *SshWsController) edit(c *gin.Context) {
 	jsonMsgObj(c, "Cliente editado", gin.H{
 		"username": newName, "expiry": expiry,
 		"speedMbps": sshWsSpeedLimits()[newName],
+		"maxConnections": sshWsConnLimits()[newName],
 		"tls":       sshWsTlsTypes()[newName],
 	}, nil)
 }
@@ -1173,6 +1254,7 @@ func (a *SshWsController) delete(c *gin.Context) {
 		return
 	}
 	_ = sshWsSetSpeed(req.Username, 0)
+	_ = sshWsRun("", "/usr/local/bin/sshws", "conexiones", req.Username, "borrar")
 	_ = sshWsRun("", "/usr/local/bin/sshws", "tipo", req.Username, "borrar")
 	_ = sshWsRun("", "/usr/local/bin/sshws", "trafico-borrar", req.Username)
 	_ = sshWsRun("", "pkill", "-u", req.Username)
