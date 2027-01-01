@@ -183,6 +183,8 @@ export default function SshWsPage() {
   const [port, setPort] = useState<number>(8080);
   const [editPorts, setEditPorts] = useState<Record<number, number | null>>({});
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState('');
   const [busy, setBusy] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [editUser, setEditUser] = useState<SshWsUser | null>(null);
@@ -205,11 +207,15 @@ export default function SshWsPage() {
   const visualDirtyRef = useRef(false);
   const importRef = useRef<HTMLInputElement | null>(null);
 
-  const load = useCallback(async (showSpinner = true) => {
+  const load = useCallback(async (showSpinner = true, notify = false): Promise<boolean> => {
     if (showSpinner) setLoading(true);
-    const msg = await HttpUtil.get<SshWsList>('/panel/api/sshws/list', undefined, {
-      silent: true,
-    });
+    // _t evita que el navegador o Cloudflare sirvan una copia en caché:
+    // cada Actualizar trae los datos frescos del servidor.
+    const msg = await HttpUtil.get<SshWsList>(
+      '/panel/api/sshws/list',
+      { _t: Date.now() },
+      { silent: true },
+    );
     if (msg?.success && msg.obj) {
       setUsers(Array.isArray(msg.obj.users) ? msg.obj.users : []);
       setPortStates(Array.isArray(msg.obj.portStates) ? msg.obj.portStates : []);
@@ -233,11 +239,30 @@ export default function SshWsPage() {
           setVisualRules(msg.obj.routing.visualRules ?? []);
         }
       }
+      setLastUpdated(
+        new Date().toLocaleTimeString('es-DO', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        }),
+      );
+      if (notify) messageApi.success('Datos actualizados');
     } else {
       messageApi.error(msg?.msg || 'No se pudieron cargar los usuarios');
     }
     if (showSpinner) setLoading(false);
+    return Boolean(msg?.success && msg.obj);
   }, [messageApi]);
+
+  const onRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await load(false, true);
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   useEffect(() => {
     void load();
@@ -544,9 +569,19 @@ export default function SshWsPage() {
                           >
                             Crear usuario
                           </Button>
-                          <Button icon={<ReloadOutlined aria-hidden />} onClick={() => void load()}>
-                            Actualizar
+                          <Button
+                            icon={<ReloadOutlined aria-hidden />}
+                            loading={refreshing}
+                            disabled={refreshing}
+                            onClick={() => void onRefresh()}
+                          >
+                            {refreshing ? 'Actualizando…' : 'Actualizar'}
                           </Button>
+                          {lastUpdated ? (
+                            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                              Actualizado {lastUpdated}
+                            </Typography.Text>
+                          ) : null}
                         </Space>
                       </Col>
                     </Row>
