@@ -29,6 +29,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/session"
 
 	"github.com/gin-gonic/gin"
@@ -40,6 +41,9 @@ var sshWsUsernameRe = regexp.MustCompile(`^[a-z_][a-z0-9_-]{2,31}$`)
 
 type SshWsController struct {
 	BaseController
+	settingService     service.SettingService
+	xraySettingService service.XraySettingService
+	xrayService        service.XrayService
 }
 
 func NewSshWsController(g *gin.RouterGroup) *SshWsController {
@@ -117,6 +121,7 @@ type sshWsRequest struct {
 	Hcaptcha       *bool   `json:"hcaptcha" form:"hcaptcha"`
 	Social         *bool   `json:"social" form:"social"`
 	Streaming      *bool   `json:"streaming" form:"streaming"`
+	Speedtest      *bool   `json:"speedtest" form:"speedtest"`
 	P2p            *bool   `json:"p2p" form:"p2p"`
 	Private        *bool   `json:"private" form:"private"`
 	Warp           *bool   `json:"warp" form:"warp"`
@@ -140,6 +145,7 @@ type sshWsRoutingReq struct {
 	Hcaptcha       *bool   `json:"hcaptcha"`
 	Social         *bool   `json:"social"`
 	Streaming      *bool   `json:"streaming"`
+	Speedtest      *bool   `json:"speedtest"`
 	P2p            *bool   `json:"p2p"`
 	Private        *bool   `json:"private"`
 	Warp           *bool   `json:"warp"`
@@ -557,6 +563,7 @@ func sshWsRoutingState() gin.H {
 		"hcaptcha":       on("hcaptcha", false),
 		"social":         on("social", false),
 		"streaming":      on("streaming", false),
+		"speedtest":      on("speedtest", false),
 		"p2p":            on("p2p", false),
 		"private":        on("private", true),
 		"active":         active,
@@ -1294,7 +1301,7 @@ func (a *SshWsController) routing(c *gin.Context) {
 		req.Routing = &sshWsRoutingReq{
 			Enabled: req.Enabled, Ads: req.Ads, Trackers: req.Trackers,
 			Adult: req.Adult, Malware: req.Malware, Hcaptcha: req.Hcaptcha,
-			Social: req.Social, Streaming: req.Streaming,
+			Social: req.Social, Streaming: req.Streaming, Speedtest: req.Speedtest,
 			P2p: req.P2p, Private: req.Private, Warp: req.Warp,
 			FakeDns: req.FakeDns, Network: req.Network,
 			DomainStrategy: req.DomainStrategy, DnsPreset: req.DnsPreset,
@@ -1321,6 +1328,7 @@ func (a *SshWsController) routing(c *gin.Context) {
 	if !sshWsHelper(c) {
 		return
 	}
+	prevSpeedtest, _ := sshWsRoutingState()["speedtest"].(bool)
 	args := []string{"routing-set"}
 	add := func(key string, v *bool) {
 		if v != nil {
@@ -1344,6 +1352,7 @@ func (a *SshWsController) routing(c *gin.Context) {
 	add("hcaptcha", r.Hcaptcha)
 	add("social", r.Social)
 	add("streaming", r.Streaming)
+	add("speedtest", r.Speedtest)
 	add("p2p", r.P2p)
 	add("private", r.Private)
 	add("warp", r.Warp)
@@ -1363,7 +1372,125 @@ func (a *SshWsController) routing(c *gin.Context) {
 		jsonMsg(c, "No se pudo guardar el enrutamiento", err)
 		return
 	}
+	// El bloqueo de pruebas de velocidad tambien cubre los clientes
+	// VLESS/Xray, no solo SSH: se sincroniza la regla del nucleo.
+	if r.Speedtest != nil && *r.Speedtest != prevSpeedtest {
+		if err := a.applySpeedtestBlock(*r.Speedtest); err != nil {
+			old := "0"
+			if prevSpeedtest {
+				old = "1"
+			}
+			_ = sshWsRun("", "/usr/local/bin/sshws", "routing-set", "speedtest="+old)
+			jsonMsg(c, "No se pudo aplicar el bloqueo de velocidad en Xray", err)
+			return
+		}
+	}
 	jsonMsgObj(c, "Enrutamiento guardado", gin.H{"routing": sshWsRoutingState()}, nil)
+}
+
+// Dominios de medicion de velocidad (paginas y apps/APK): Ookla
+// Speedtest, Fast.com, nPerf, Cloudflare, M-Lab/Google, Opensignal,
+// Speedcheck y similares. La palabra clave atrapa los servidores de
+// prueba de los proveedores (speedtest.<proveedor>...).
+var sshWsSpeedtestDomains = []string{
+	"keyword:speedtest",
+	"keyword:speed-test",
+	"keyword:testdevelocidad",
+	"keyword:pruebadevelocidad",
+	"domain:speedtest.net",
+	"domain:speedtestcustom.com",
+	"domain:ookla.com",
+	"domain:ooklaserver.net",
+	"domain:fast.com",
+	"domain:nperf.com",
+	"domain:testdebit.info",
+	"domain:speedcheck.org",
+	"domain:speedcheck.io",
+	"domain:speedsmart.net",
+	"domain:opensignal.com",
+	"domain:measurementlab.net",
+	"domain:measurement-lab.org",
+	"full:speed.cloudflare.com",
+	"domain:speedof.me",
+	"domain:meter.net",
+	"domain:bandwidthplace.com",
+	"domain:testmy.net",
+	"domain:pingtest.net",
+	"domain:speed.io",
+	"domain:librespeed.org",
+}
+
+const sshWsSpeedtestRuleTag = "net-servic-speedtest"
+
+// applySpeedtestBlock pone o quita en la plantilla de Xray la regla que
+// manda las pruebas de velocidad al outbound bloqueado, y recarga el
+// nucleo si esta corriendo. La regla se reconoce por su ruleTag, asi
+// no toca ninguna otra regla del operador.
+func (a *SshWsController) applySpeedtestBlock(enabled bool) error {
+	template, err := a.settingService.GetXrayConfigTemplate()
+	if err != nil {
+		return err
+	}
+	var cfg map[string]any
+	if err := json.Unmarshal([]byte(template), &cfg); err != nil {
+		return err
+	}
+	// Asegurar el outbound bloqueado.
+	outbounds, _ := cfg["outbounds"].([]any)
+	hasBlocked := false
+	for _, raw := range outbounds {
+		if ob, ok := raw.(map[string]any); ok && ob["tag"] == "blocked" {
+			hasBlocked = true
+		}
+	}
+	if !hasBlocked {
+		outbounds = append(outbounds, map[string]any{
+			"tag": "blocked", "protocol": "blackhole",
+		})
+		cfg["outbounds"] = outbounds
+	}
+	routing, _ := cfg["routing"].(map[string]any)
+	if routing == nil {
+		routing = map[string]any{}
+	}
+	rulesRaw, _ := routing["rules"].([]any)
+	rules := make([]any, 0, len(rulesRaw)+1)
+	for _, raw := range rulesRaw {
+		if rule, ok := raw.(map[string]any); ok &&
+			rule["ruleTag"] == sshWsSpeedtestRuleTag {
+			continue
+		}
+		rules = append(rules, raw)
+	}
+	if enabled {
+		domains := make([]any, 0, len(sshWsSpeedtestDomains))
+		for _, d := range sshWsSpeedtestDomains {
+			domains = append(domains, d)
+		}
+		rule := map[string]any{
+			"type":         "field",
+			"ruleTag":      sshWsSpeedtestRuleTag,
+			"domain":       domains,
+			"outboundTag":  "blocked",
+		}
+		rules = append([]any{rule}, rules...)
+	}
+	routing["rules"] = rules
+	cfg["routing"] = routing
+	data, err := json.Marshal(cfg)
+	if err != nil {
+		return err
+	}
+	if err := a.xraySettingService.SaveXraySetting(string(data)); err != nil {
+		return err
+	}
+	if a.xrayService.IsXrayRunning() {
+		if err := a.xrayService.RestartXray(false); err != nil &&
+			!errors.Is(err, service.ErrGeofileDownloading) {
+			return err
+		}
+	}
+	return nil
 }
 
 // warpRefresh reinicia la ruta WARP y devuelve el trace de Cloudflare.

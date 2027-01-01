@@ -103,6 +103,7 @@ interface SshWsRouting {
   hcaptcha?: boolean;
   social: boolean;
   streaming: boolean;
+  speedtest?: boolean;
   p2p: boolean;
   private: boolean;
   active?: boolean;
@@ -370,6 +371,7 @@ export default function SshWsPage() {
       hcaptcha: !!next.hcaptcha,
       social: next.social,
       streaming: next.streaming,
+      speedtest: !!next.speedtest,
       p2p: next.p2p,
       private: next.private,
     });
@@ -716,7 +718,7 @@ export default function SshWsPage() {
                               icon: <FilterOutlined aria-hidden />,
                               color: '#8b5cf6',
                               title: 'Filtros de Contenido',
-                              desc: 'Publicidad, rastreadores, malware',
+                              desc: 'Anuncios, malware, velocidad',
                             },
                             {
                               key: 'reglas',
@@ -1071,6 +1073,13 @@ export default function SshWsPage() {
                                       'Netflix, YouTube, Twitch, Spotify…',
                                       <ThunderboltOutlined key="i" aria-hidden />,
                                       '#d97a16',
+                                    ],
+                                    [
+                                      'speedtest',
+                                      'Bloquear pruebas de velocidad',
+                                      'Speedtest, Fast.com, nPerf y apps/APK',
+                                      <BarChartOutlined key="i" aria-hidden />,
+                                      '#e5484d',
                                     ],
                                     [
                                       'private',
