@@ -593,3 +593,6 @@ body.dark .ant-drawer-content,body.dark .ant-drawer-body,.ant-drawer-content,.an
   .ant-sidebar:has(>.ant-layout-sider:not(.ant-layout-sider-collapsed)){flex:0 0 234px;width:234px}
   .content-area{min-width:0;max-width:100%}
 }
+/* Sin marco/franja superior: fuera la línea tricolor fija de arriba en
+   todas las páginas y anchos (móvil, modo PC y escritorio) */
+body::before,body:has(.index-page)::before{display:none!important;content:none!important}
