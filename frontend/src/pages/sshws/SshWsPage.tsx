@@ -31,6 +31,7 @@ import {
   EditOutlined,
   FilterOutlined,
   GlobalOutlined,
+  InfoCircleOutlined,
   NodeIndexOutlined,
   PlusOutlined,
   ReloadOutlined,
@@ -58,6 +59,7 @@ interface SshWsUser {
   tls?: boolean;
   upBytes?: number;
   downBytes?: number;
+  password?: string;
 }
 
 interface SshWsInfo {
@@ -68,6 +70,11 @@ interface SshWsInfo {
   port: number;
   speedMbps?: number;
   tls?: boolean;
+  blocked?: boolean;
+  expired?: boolean;
+  online?: boolean;
+  upBytes?: number;
+  downBytes?: number;
 }
 
 interface SshWsPortState {
@@ -559,16 +566,48 @@ export default function SshWsPage() {
     }
   };
 
+  const daysLeft = (expiry?: string): number | null => {
+    if (!expiry) return null;
+    const diff = new Date(`${expiry}T00:00:00Z`).getTime() - Date.now();
+    return Math.max(0, Math.ceil(diff / 86400000));
+  };
+
+  const openInfo = (u: SshWsUser) => {
+    setInfo({
+      username: u.username,
+      password: u.password ?? '',
+      expiry: u.expiry,
+      host,
+      port,
+      speedMbps: u.speedMbps,
+      tls: u.tls,
+      blocked: u.blocked,
+      expired: u.expired,
+      online: u.online,
+      upBytes: u.upBytes,
+      downBytes: u.downBytes,
+    });
+  };
+
   const copyInfo = async () => {
     if (!info) return;
+    const days = daysLeft(info.expiry);
     const text = [
       `Host: ${info.host}`,
       `Usuario: ${info.username}`,
-      `Clave: ${info.password}`,
-      `Vence: ${info.expiry || 'sin vencimiento'}`,
+      `Clave: ${info.password || '(no guardada: cámbiala una vez en Editar para verla aquí)'}`,
+      `Vence: ${info.expiry || 'sin vencimiento'}${days !== null ? ` (${days} días restantes)` : ''}`,
       `Puerto: ${info.port || port}`,
       `TLS: ${info.tls ? 'Sí' : 'No'}`,
-      ...(info.speedMbps ? [`Velocidad: ${info.speedMbps} Mbps`] : []),
+      ...(info.speedMbps ? [`Velocidad: ${info.speedMbps} Mbps`] : ['Velocidad: sin límite']),
+      ...(info.blocked !== undefined
+        ? [`Estado: ${info.blocked ? 'Bloqueado' : info.expired ? 'Vencido' : 'Activo'}${info.online ? ' · En línea' : ''}`]
+        : []),
+      ...(info.upBytes !== undefined || info.downBytes !== undefined
+        ? [
+            `Tráfico: ↑ ${formatBytes(info.upBytes)} · ↓ ${formatBytes(info.downBytes)} · Total: ${formatBytes((info.upBytes ?? 0) + (info.downBytes ?? 0))}`,
+          ]
+        : []),
       `Check User: http://${info.host}:${info.port || port}/checkUser?user=${info.username}`,
     ].join('\n');
     try {
@@ -1504,6 +1543,13 @@ export default function SshWsPage() {
                         <Space wrap>
                           <Button
                             size="small"
+                            icon={<InfoCircleOutlined aria-hidden />}
+                            onClick={() => openInfo(u)}
+                          >
+                            Información
+                          </Button>
+                          <Button
+                            size="small"
                             type="primary"
                             icon={<EditOutlined aria-hidden />}
                             onClick={() => openEdit(u)}
@@ -1700,19 +1746,43 @@ export default function SshWsPage() {
               <br />
               Usuario: <strong>{info.username}</strong>
               <br />
-              Clave: <strong>{info.password}</strong>
+              Clave:{' '}
+              {info.password ? (
+                <strong>{info.password}</strong>
+              ) : (
+                <Typography.Text type="warning">
+                  no guardada todavía: cámbiala una vez en Editar y quedará guardada para verla aquí
+                </Typography.Text>
+              )}
               <br />
               Vence: {info.expiry || 'sin vencimiento'}
+              {daysLeft(info.expiry) !== null ? ` (${daysLeft(info.expiry)} días restantes)` : ''}
               <br />
               Puerto: <strong>{info.port || port}</strong>
               <br />
               TLS: <strong>{info.tls ? 'Sí' : 'No'}</strong>
-              {info.speedMbps ? (
+              <br />
+              Velocidad: <strong>{info.speedMbps ? `${info.speedMbps} Mbps` : 'sin límite'}</strong>
+              {info.blocked !== undefined ? (
                 <>
                   <br />
-                  Velocidad: <strong>{info.speedMbps} Mbps</strong>
+                  Estado:{' '}
+                  <strong>
+                    {info.blocked ? 'Bloqueado' : info.expired ? 'Vencido' : 'Activo'}
+                    {info.online ? ' · En línea' : ''}
+                  </strong>
                 </>
               ) : null}
+              {info.upBytes !== undefined || info.downBytes !== undefined ? (
+                <>
+                  <br />
+                  Tráfico: ↑ {formatBytes(info.upBytes)} · ↓ {formatBytes(info.downBytes)}
+                  {' · Total: '}
+                  {formatBytes((info.upBytes ?? 0) + (info.downBytes ?? 0))}
+                </>
+              ) : null}
+              <br />
+              Check User: http://{info.host}:{info.port || port}/checkUser?user={info.username}
             </Typography.Paragraph>
           ) : null}
         </Modal>
