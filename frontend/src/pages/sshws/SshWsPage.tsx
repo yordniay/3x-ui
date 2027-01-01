@@ -523,26 +523,17 @@ export default function SshWsPage() {
                 <Col span={24}>
                   <Card size="small" hoverable className="summary-card">
                     <Row gutter={[16, 12]}>
-                      <Col xs={12} sm={6}>
+                      <Col xs={12} sm={8}>
                         <Statistic
                           title="Usuarios SSH WebSocket"
                           value={String(users.length)}
                           prefix={<ThunderboltOutlined aria-hidden />}
                         />
                       </Col>
-                      <Col xs={12} sm={6}>
+                      <Col xs={12} sm={8}>
                         <Statistic title="En línea" value={String(onlineCount)} />
                       </Col>
-                      <Col xs={12} sm={6}>
-                        <Statistic
-                          title="Tráfico SSH total"
-                          value={formatBytes(trafficUp + trafficDown)}
-                        />
-                        <Typography.Text type="secondary">
-                          ↑ {formatBytes(trafficUp)} · ↓ {formatBytes(trafficDown)}
-                        </Typography.Text>
-                      </Col>
-                      <Col xs={12} sm={6}>
+                      <Col xs={24} sm={8}>
                         <Space wrap>
                           <Button
                             type="primary"
