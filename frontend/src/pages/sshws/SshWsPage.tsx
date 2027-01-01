@@ -56,6 +56,7 @@ interface SshWsUser {
   online: boolean;
   expired: boolean;
   speedMbps?: number;
+  maxConnections?: number;
   tls?: boolean;
   upBytes?: number;
   downBytes?: number;
@@ -69,6 +70,7 @@ interface SshWsInfo {
   host: string;
   port: number;
   speedMbps?: number;
+  maxConnections?: number;
   tls?: boolean;
   blocked?: boolean;
   expired?: boolean;
@@ -324,6 +326,7 @@ export default function SshWsPage() {
       password: generatePassword(),
       days: 30,
       speedMbps: 0,
+      maxConnections: 0,
       tipo: 'sin-tls',
     });
     setCreateOpen(true);
@@ -336,6 +339,7 @@ export default function SshWsPage() {
       days: values.days ?? 30,
       password: (values.password || '').trim() || generatePassword(),
       speedMbps: values.speedMbps ?? 0,
+      maxConnections: values.maxConnections ?? 0,
       tls: values.tipo === 'tls',
     });
     if (ok) {
@@ -355,6 +359,7 @@ export default function SshWsPage() {
       password: '',
       editDays: days,
       speedMbps: u.speedMbps ?? 0,
+      maxConnections: u.maxConnections ?? 0,
       tipo: u.tls ? 'tls' : 'sin-tls',
       blocked: u.blocked,
     });
@@ -370,6 +375,7 @@ export default function SshWsPage() {
       password: values.password || '',
       editDays: values.editDays ?? 0,
       speedMbps: values.speedMbps ?? 0,
+      maxConnections: values.maxConnections ?? 0,
       tls: values.tipo === 'tls',
       blocked: !!values.blocked,
     });
@@ -592,6 +598,7 @@ export default function SshWsPage() {
       host,
       port,
       speedMbps: u.speedMbps,
+      maxConnections: u.maxConnections,
       tls: u.tls,
       blocked: u.blocked,
       expired: u.expired,
@@ -612,6 +619,9 @@ export default function SshWsPage() {
       `Puerto: ${info.port || port}`,
       `TLS: ${info.tls ? 'Sí' : 'No'}`,
       ...(info.speedMbps ? [`Velocidad: ${info.speedMbps} Mbps`] : ['Velocidad: sin límite']),
+      ...(info.maxConnections
+        ? [`Conexiones: máximo ${info.maxConnections} simultánea(s)`]
+        : ['Conexiones: sin límite']),
       ...(info.blocked !== undefined
         ? [`Estado: ${info.blocked ? 'Bloqueado' : info.expired ? 'Vencido' : 'Activo'}${info.online ? ' · En línea' : ''}`]
         : []),
@@ -1562,6 +1572,10 @@ export default function SshWsPage() {
                           Vence: {u.expiry || 'sin vencimiento'}
                           {' · '}
                           {u.speedMbps ? `Velocidad: ${u.speedMbps} Mbps` : 'Sin límite de velocidad'}
+                          {' · '}
+                          {u.maxConnections
+                            ? `Conexiones: máximo ${u.maxConnections}`
+                            : 'Conexiones: sin límite'}
                         </Typography.Text>
                         <Typography.Text type="secondary">
                           Tráfico: ↑ {formatBytes(u.upBytes)} · ↓ {formatBytes(u.downBytes)}
@@ -1628,7 +1642,7 @@ export default function SshWsPage() {
           cancelText="Cancelar"
           confirmLoading={busy}
         >
-          <Form form={createForm} layout="vertical" initialValues={{ days: 30, speedMbps: 0, tipo: 'sin-tls' }}>
+          <Form form={createForm} layout="vertical" initialValues={{ days: 30, speedMbps: 0, maxConnections: 0, tipo: 'sin-tls' }}>
             <Form.Item
               name="username"
               label="Usuario (automático, editable)"
@@ -1682,6 +1696,13 @@ export default function SshWsPage() {
             </Form.Item>
             <Form.Item name="speedMbps" label="Velocidad (Mbps, 0 = sin límite)">
               <InputNumber min={0} max={10000} step={0.5} style={{ width: '100%' }} />
+            </Form.Item>
+            <Form.Item
+              name="maxConnections"
+              label="Conexiones simultáneas (0 = sin límite)"
+              extra="Cuántas conexiones puede tener abiertas a la vez; la que pase del número se corta."
+            >
+              <InputNumber min={0} max={100} step={1} style={{ width: '100%' }} />
             </Form.Item>
             <Form.Item name="tipo" label="Tipo">
               <Segmented
@@ -1740,6 +1761,13 @@ export default function SshWsPage() {
             <Form.Item name="speedMbps" label="Velocidad (Mbps, 0 = sin límite)">
               <InputNumber min={0} max={10000} step={0.5} style={{ width: '100%' }} />
             </Form.Item>
+            <Form.Item
+              name="maxConnections"
+              label="Conexiones simultáneas (0 = sin límite)"
+              extra="Cuántas conexiones puede tener abiertas a la vez; la que pase del número se corta."
+            >
+              <InputNumber min={0} max={100} step={1} style={{ width: '100%' }} />
+            </Form.Item>
             <Form.Item name="tipo" label="Tipo">
               <Segmented
                 block
@@ -1791,6 +1819,11 @@ export default function SshWsPage() {
               TLS: <strong>{info.tls ? 'Sí' : 'No'}</strong>
               <br />
               Velocidad: <strong>{info.speedMbps ? `${info.speedMbps} Mbps` : 'sin límite'}</strong>
+              <br />
+              Conexiones:{' '}
+              <strong>
+                {info.maxConnections ? `máximo ${info.maxConnections} simultánea(s)` : 'sin límite'}
+              </strong>
               {info.blocked !== undefined ? (
                 <>
                   <br />
