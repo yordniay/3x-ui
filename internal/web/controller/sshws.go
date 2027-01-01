@@ -95,6 +95,7 @@ type sshWsUser struct {
 	Tls       bool    `json:"tls"`
 	UpBytes   int64   `json:"upBytes"`
 	DownBytes int64   `json:"downBytes"`
+	Password  string  `json:"password"`
 }
 
 type sshWsRequest struct {
@@ -425,6 +426,48 @@ func sshWsTraffic() map[string][2]int64 {
 	return traffic
 }
 
+// Clave actual de cada cliente para el boton Informacion del panel.
+// El sistema solo guarda el hash en /etc/shadow, asi que la clave en
+// texto vive en /etc/ssh-ws-passwords.conf (solo root, 600), escrita
+// por el comando sshws al crear o cambiar la clave. Los clientes
+// creados antes de esto no tienen clave guardada hasta cambiarla una
+// vez; en ese caso Password va vacio y el panel lo avisa.
+func sshWsPasswords() map[string]string {
+	passwords := map[string]string{}
+	data, err := os.ReadFile("/etc/ssh-ws-passwords.conf")
+	if err != nil {
+		return passwords
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimRight(line, "\r")
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if k, v, ok := strings.Cut(line, "="); ok && v != "" {
+			passwords[strings.TrimSpace(k)] = v
+		}
+	}
+	return passwords
+}
+
+func sshWsSavePassword(username, password string) {
+	if _, err := os.Stat("/usr/local/bin/sshws"); err == nil {
+		_ = sshWsRun(password+"\n", "/usr/local/bin/sshws", "clave-guardar", username)
+	}
+}
+
+func sshWsMovePassword(oldName, newName string) {
+	if _, err := os.Stat("/usr/local/bin/sshws"); err == nil {
+		_ = sshWsRun("", "/usr/local/bin/sshws", "clave-mover", oldName, newName)
+	}
+}
+
+func sshWsDeletePassword(username string) {
+	if _, err := os.Stat("/usr/local/bin/sshws"); err == nil {
+		_ = sshWsRun("", "/usr/local/bin/sshws", "clave-borrar", username)
+	}
+}
+
 // Banner SSH: texto que la app del cliente muestra al conectar, antes
 // de la clave. Vive en /etc/ssh-ws-banner.txt y sshd lo sirve solo al
 // grupo sshws (Match Group sshws). Vacio = sin banner. La plantilla
@@ -609,6 +652,7 @@ func sshWsListUsers() ([]sshWsUser, error) {
 	limits := sshWsSpeedLimits()
 	tlsTypes := sshWsTlsTypes()
 	traffic := sshWsTraffic()
+	passwords := sshWsPasswords()
 	today := time.Now().UTC().Format("2006-01-02")
 	users := []sshWsUser{}
 	for name := range names {
@@ -628,6 +672,7 @@ func sshWsListUsers() ([]sshWsUser, error) {
 			Tls:       tlsTypes[name],
 			UpBytes:   traffic[name][0],
 			DownBytes: traffic[name][1],
+			Password:  passwords[name],
 		})
 	}
 	sort.Slice(users, func(i, j int) bool { return users[i].Username < users[j].Username })
@@ -854,6 +899,7 @@ func (a *SshWsController) create(c *gin.Context) {
 		jsonMsg(c, "No se pudo poner la clave", err)
 		return
 	}
+	sshWsSavePassword(req.Username, password)
 	if speed > 0 {
 		if err := sshWsSetSpeed(req.Username, speed); err != nil {
 			_ = sshWsRun("", "userdel", req.Username)
@@ -945,6 +991,7 @@ func (a *SshWsController) edit(c *gin.Context) {
 			jsonMsg(c, "No se pudo renombrar el usuario", err)
 			return
 		}
+		sshWsMovePassword(req.Username, newName)
 		if currentSpeed > 0 && !speedChanged {
 			_ = sshWsSetSpeed(newName, currentSpeed)
 		}
@@ -957,6 +1004,7 @@ func (a *SshWsController) edit(c *gin.Context) {
 			jsonMsg(c, "No se pudo cambiar la clave", err)
 			return
 		}
+		sshWsSavePassword(newName, password)
 	}
 	if req.EditDays != nil {
 		shadowExpiry := "-1"
@@ -1066,6 +1114,7 @@ func (a *SshWsController) password(c *gin.Context) {
 		jsonMsg(c, "No se pudo cambiar la clave", err)
 		return
 	}
+	sshWsSavePassword(req.Username, password)
 	_, shadowDays := sshWsShadow(req.Username)
 	jsonMsgObj(c, "Clave cambiada", sshWsInfo(c, req.Username, password, sshWsDisplayExpiry(shadowDays)), nil)
 }
@@ -1113,6 +1162,7 @@ func (a *SshWsController) delete(c *gin.Context) {
 		jsonMsg(c, "No se pudo eliminar", err)
 		return
 	}
+	sshWsDeletePassword(req.Username)
 	jsonMsg(c, "Usuario eliminado", nil)
 }
 
