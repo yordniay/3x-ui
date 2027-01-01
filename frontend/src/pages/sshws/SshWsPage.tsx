@@ -209,7 +209,7 @@ export default function SshWsPage() {
 
   const load = useCallback(async (showSpinner = true, notify = false): Promise<boolean> => {
     if (showSpinner) setLoading(true);
-    // _t evita que el navegador o Cloudflare sirvan una copia en caché:
+    // _t evita que el navegador o Cloudflare sirvan una copia vieja en caché:
     // cada Actualizar trae los datos frescos del servidor.
     const msg = await HttpUtil.get<SshWsList>(
       '/panel/api/sshws/list',
