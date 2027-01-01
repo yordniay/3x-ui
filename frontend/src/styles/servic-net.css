@@ -606,3 +606,17 @@ body::before,body:has(.index-page)::before{display:none!important;content:none!i
   .sshws-page .content-area .ant-spin-container>.ant-row>.ant-col{padding-inline:0!important}
   .sshws-page .ant-card{width:100%;margin-inline:auto}
 }
+
+/* Enrutamiento SSH: tarjetas en grid compacto, no una debajo de otra.
+   Cerradas: 2 columnas en celular, 3 en escritorio, como mosaicos.
+   Abierta: ocupa todo el ancho para que sus controles se vean completos. */
+.ssh-routing-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+@media(min-width:769px){.ssh-routing-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}}
+.ssh-routing-card{margin-top:0!important;padding:14px!important;min-width:0}
+.ssh-routing-card.is-open{grid-column:1/-1;padding:16px 18px!important}
+.ssh-routing-card:not(.is-open) .ssh-routing-card-btn{flex-direction:column;align-items:flex-start!important;gap:10px!important;height:100%;position:relative}
+.ssh-routing-card:not(.is-open) .ssh-routing-card-icon{width:42px!important;height:42px!important;border-radius:12px!important;font-size:20px!important}
+.ssh-routing-card:not(.is-open) .ssh-routing-card-title{font-size:15px!important;line-height:1.25}
+.ssh-routing-card:not(.is-open) .ssh-routing-card-desc{font-size:12px;line-height:1.35;display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ssh-routing-card:not(.is-open) .ssh-routing-card-chevron{position:absolute;top:0;right:0;font-size:16px!important}
+@media(max-width:360px){.ssh-routing-grid{gap:8px}.ssh-routing-card{padding:12px!important}.ssh-routing-card:not(.is-open) .ssh-routing-card-title{font-size:14px!important}}

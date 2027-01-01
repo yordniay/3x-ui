@@ -681,6 +681,7 @@ export default function SshWsPage() {
                           Directas: {routing.directCount ?? 0}
                         </Typography.Text>
 
+                        <div className="ssh-routing-grid">
                         {(
                           [
                             {
@@ -722,6 +723,7 @@ export default function SshWsPage() {
                         ).map((card) => (
                           <div
                             key={card.key}
+                            className={`ssh-routing-card${openCard === card.key ? ' is-open' : ''}`}
                             style={{
                               marginTop: 14,
                               border: '1px solid rgba(128,140,160,0.35)',
@@ -732,6 +734,7 @@ export default function SshWsPage() {
                           >
                             <button
                               type="button"
+                              className="ssh-routing-card-btn"
                               onClick={() =>
                                 setOpenCard(openCard === card.key ? '' : card.key)
                               }
@@ -749,6 +752,7 @@ export default function SshWsPage() {
                               }}
                             >
                               <span
+                                className="ssh-routing-card-icon"
                                 style={{
                                   width: 48,
                                   height: 48,
@@ -765,11 +769,13 @@ export default function SshWsPage() {
                               </span>
                               <span style={{ flex: 1, minWidth: 0 }}>
                                 <span
+                                  className="ssh-routing-card-title"
                                   style={{ display: 'block', fontSize: 18, fontWeight: 700 }}
                                 >
                                   {card.title}
                                 </span>
                                 <span
+                                  className="ssh-routing-card-desc"
                                   style={{
                                     display: 'block',
                                     opacity: 0.72,
@@ -782,7 +788,7 @@ export default function SshWsPage() {
                                   {card.desc}
                                 </span>
                               </span>
-                              <span style={{ fontSize: 18, opacity: 0.8 }}>
+                              <span className="ssh-routing-card-chevron" style={{ fontSize: 18, opacity: 0.8 }}>
                                 {openCard === card.key ? '⌃' : '⌄'}
                               </span>
                             </button>
@@ -1301,6 +1307,7 @@ export default function SshWsPage() {
                             ) : null}
                           </div>
                         ))}
+                        </div>
                       </div>
                     ) : null}
                   </Card>
