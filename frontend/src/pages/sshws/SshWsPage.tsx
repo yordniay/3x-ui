@@ -36,6 +36,7 @@ import {
   ReloadOutlined,
   SafetyCertificateOutlined,
   SaveOutlined,
+  SnippetsOutlined,
   StopOutlined,
   ThunderboltOutlined,
   UploadOutlined,
@@ -194,6 +195,8 @@ export default function SshWsPage() {
   const [banner, setBanner] = useState('');
   const [bannerDirty, setBannerDirty] = useState(false);
   const bannerDirtyRef = useRef(false);
+  const bannerRef = useRef('');
+  const bannerSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [trafficUp, setTrafficUp] = useState(0);
   const [trafficDown, setTrafficDown] = useState(0);
   const [routing, setRouting] = useState<SshWsRouting | null>(null);
@@ -223,7 +226,10 @@ export default function SshWsPage() {
       if (msg.obj.port) setPort(msg.obj.port);
       setTrafficUp(msg.obj.trafficUp ?? 0);
       setTrafficDown(msg.obj.trafficDown ?? 0);
-      if (!bannerDirtyRef.current) setBanner(msg.obj.banner ?? '');
+      if (!bannerDirtyRef.current) {
+        bannerRef.current = msg.obj.banner ?? '';
+        setBanner(bannerRef.current);
+      }
       if (msg.obj.routing) {
         setRouting(msg.obj.routing);
         if (!rulesDirtyRef.current) setRules(msg.obj.routing.rules ?? '');
@@ -495,14 +501,54 @@ export default function SshWsPage() {
     }
   };
 
-  const onSaveBanner = async () => {
-    if (await act('/panel/api/sshws/banner', { banner })) {
-      bannerDirtyRef.current = false;
-      setBannerDirty(false);
+  // Sin botón Guardar: el banner se guarda solo al pegar o al escribir
+  // (con una pequeña espera al escribir, sin recargar la página).
+  const saveBannerValue = async (value: string, notify = false) => {
+    const msg = await HttpUtil.post<SshWsInfo>(
+      '/panel/api/sshws/banner',
+      { banner: value },
+      { silent: true },
+    );
+    if (msg?.success) {
+      if (bannerRef.current === value) {
+        bannerDirtyRef.current = false;
+        setBannerDirty(false);
+      }
+      if (notify) messageApi.success('Banner pegado y guardado');
+      return true;
+    }
+    messageApi.error(msg?.msg || 'No se pudo guardar el banner');
+    return false;
+  };
+
+  const scheduleBannerSave = (value: string) => {
+    if (bannerSaveTimerRef.current) clearTimeout(bannerSaveTimerRef.current);
+    bannerSaveTimerRef.current = setTimeout(() => {
+      void saveBannerValue(value);
+    }, 900);
+  };
+
+  const onPasteBanner = async () => {
+    try {
+      const text = (await navigator.clipboard.readText()).slice(0, 4000);
+      if (!text) {
+        messageApi.error('El portapapeles está vacío');
+        return;
+      }
+      if (bannerSaveTimerRef.current) clearTimeout(bannerSaveTimerRef.current);
+      bannerRef.current = text;
+      setBanner(text);
+      bannerDirtyRef.current = true;
+      setBannerDirty(true);
+      await saveBannerValue(text, true);
+    } catch {
+      messageApi.error('No se pudo pegar: mantén presionado el cuadro y toca Pegar');
     }
   };
 
   const onClearBanner = async () => {
+    if (bannerSaveTimerRef.current) clearTimeout(bannerSaveTimerRef.current);
+    bannerRef.current = '';
     setBanner('');
     if (await act('/panel/api/sshws/banner', { banner: '' })) {
       bannerDirtyRef.current = false;
@@ -627,9 +673,11 @@ export default function SshWsPage() {
                       <Input.TextArea
                         value={banner}
                         onChange={(e) => {
+                          bannerRef.current = e.target.value;
                           setBanner(e.target.value);
                           bannerDirtyRef.current = true;
                           setBannerDirty(true);
+                          scheduleBannerSave(e.target.value);
                         }}
                         rows={6}
                         maxLength={4000}
@@ -639,12 +687,11 @@ export default function SshWsPage() {
                       <Space wrap>
                         <Button
                           type="primary"
-                          icon={<SaveOutlined aria-hidden />}
+                          icon={<SnippetsOutlined aria-hidden />}
                           loading={busy}
-                          disabled={!bannerDirty}
-                          onClick={() => void onSaveBanner()}
+                          onClick={() => void onPasteBanner()}
                         >
-                          Guardar
+                          Pegar
                         </Button>
                         <Popconfirm
                           title="¿Limpiar el banner?"
@@ -663,7 +710,7 @@ export default function SshWsPage() {
                           </Button>
                         </Popconfirm>
                         <Typography.Text type="secondary">
-                          Vacío = banner automático con los datos del Check User
+                          Se guarda solo al pegar o escribir · Vacío = banner automático con los datos del Check User
                           (rojo si el cliente está a vencer) · Variables: USER, EXP,
                           DAYS, TRF, LIMIT (se reemplazan por los datos de cada cliente)
                         </Typography.Text>
