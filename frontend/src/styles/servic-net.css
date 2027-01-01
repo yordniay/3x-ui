@@ -17,7 +17,7 @@ body{
 }
 ::selection{background:var(--sn-blue);color:#fff}
 ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:#123a73;border-radius:99px}::-webkit-scrollbar-track{background:#030f24}
-:is(.index-page,.clients-page,.inbounds-page,.xray-page,.settings-page,.nodes-page,.groups-page,.hosts-page,.api-docs-page){
+:is(.index-page,.clients-page,.inbounds-page,.xray-page,.settings-page,.nodes-page,.groups-page,.hosts-page,.sshws-page,.api-docs-page){
   --bg-page:transparent;--bg-card:var(--sn-card2);background:transparent!important;min-height:100vh}
 .content-shell,.ant-layout{background:transparent!important}
 .content-area{max-width:1180px;margin:0 auto;width:100%}
@@ -505,7 +505,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:5px;z-index:2
 @media(max-width:768px){
   body::before{display:none!important;content:none!important}
   body:has(.index-page)::before{display:block!important;content:""!important}
-  :is(.clients-page,.inbounds-page,.nodes-page,.groups-page,.hosts-page,.xray-page,.settings-page,.api-docs-page) .content-area{padding-top:16px!important}
+  :is(.clients-page,.inbounds-page,.nodes-page,.groups-page,.hosts-page,.sshws-page,.xray-page,.settings-page,.api-docs-page) .content-area{padding-top:16px!important}
 }
 
 /* CPU igual que las demás tarjetas */
@@ -556,3 +556,23 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:5px;z-index:2
 .clients-page .client-inline-tag.status-depleted::before{background:#ff2e3f;box-shadow:0 0 0 3px rgba(255,46,63,.16),0 0 8px rgba(255,46,63,.75)}
 .clients-page .client-inline-tag.status-expiring::before{background:#ff9f1a;box-shadow:0 0 0 3px rgba(255,159,26,.16),0 0 8px rgba(255,159,26,.75)}
 .clients-page .client-inline-tag.status-disabled::before{background:#8fa3bf;box-shadow:0 0 0 3px rgba(143,163,191,.14)}
+
+
+/* SSH WebSocket responsive: modo PC en el teléfono (viewport ~980px) y escritorio.
+   La página no tenía el padding de las demás y el contenido ancho (URL Check User,
+   banner, enrutamiento) desbordaba centrado, recortando la izquierda bajo el menú. */
+.sshws-page{overflow-x:hidden}
+.sshws-page .content-shell{flex:1 1 auto;min-width:0}
+.sshws-page .content-area{box-sizing:border-box;min-width:0;padding:24px}
+.sshws-page .ant-row,.sshws-page .ant-col,.sshws-page .ant-card,.sshws-page .ant-space{min-width:0;max-width:100%}
+.sshws-page .ant-card{overflow:hidden}
+.sshws-page .ant-typography,.sshws-page .ant-statistic-title{overflow-wrap:anywhere}
+.sshws-page textarea.ant-input{max-width:100%}
+@media(min-width:769px) and (max-width:1100px){
+  .sshws-page .content-area{padding:16px}
+  .sshws-page .ant-statistic-content{font-size:22px!important}
+  .sshws-page .ant-statistic-title{font-size:12px!important}
+}
+@media(max-width:768px){
+  .sshws-page .content-area{padding:16px 16px 104px!important}
+}
