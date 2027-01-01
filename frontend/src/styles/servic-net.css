@@ -596,3 +596,13 @@ body.dark .ant-drawer-content,body.dark .ant-drawer-body,.ant-drawer-content,.an
 /* Sin marco/franja superior: fuera la línea tricolor fija de arriba en
    todas las páginas y anchos (móvil, modo PC y escritorio) */
 body::before,body:has(.index-page)::before{display:none!important;content:none!important}
+
+/* SSH móvil centrado: contenido a todo el ancho con márgenes simétricos,
+   alineado con la barra inferior (12px). Sin tocar el marco tricolor. */
+@media(max-width:768px){
+  .sshws-page .content-shell{width:100%;max-width:100vw;margin-inline:auto}
+  .sshws-page .content-area{width:100%;max-width:100%;margin-inline:auto;padding:16px 12px 104px!important}
+  .sshws-page .content-area .ant-row{margin-inline:0!important}
+  .sshws-page .content-area .ant-spin-container>.ant-row>.ant-col{padding-inline:0!important}
+  .sshws-page .ant-card{width:100%;margin-inline:auto}
+}
