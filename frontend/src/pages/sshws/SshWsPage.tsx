@@ -429,6 +429,17 @@ export default function SshWsPage() {
     }
   };
 
+  const onClearBanner = async () => {
+    setBanner('');
+    if (await act('/panel/api/sshws/banner', { banner: '' })) {
+      bannerDirtyRef.current = false;
+      setBannerDirty(false);
+    } else {
+      bannerDirtyRef.current = true;
+      setBannerDirty(true);
+    }
+  };
+
   const copyInfo = async () => {
     if (!info) return;
     const text = [
@@ -561,6 +572,22 @@ export default function SshWsPage() {
                         >
                           Guardar banner
                         </Button>
+                        <Popconfirm
+                          title="¿Limpiar el banner?"
+                          description="Se borrará el texto y quedará sin banner."
+                          okText="Limpiar"
+                          cancelText="Cancelar"
+                          onConfirm={() => void onClearBanner()}
+                        >
+                          <Button
+                            danger
+                            icon={<DeleteOutlined aria-hidden />}
+                            loading={busy}
+                            disabled={!banner && !bannerDirty}
+                          >
+                            Limpiar
+                          </Button>
+                        </Popconfirm>
                         <Typography.Text type="secondary">
                           Vacío = sin banner · Variables: USER, EXP, DAYS, TRF, LIMIT
                           (se reemplazan por los datos de cada cliente)
