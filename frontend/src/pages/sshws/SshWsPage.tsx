@@ -601,7 +601,7 @@ export default function SshWsPage() {
                           disabled={!bannerDirty}
                           onClick={() => void onSaveBanner()}
                         >
-                          Guardar banner
+                          Guardar
                         </Button>
                         <Popconfirm
                           title="¿Limpiar el banner?"
