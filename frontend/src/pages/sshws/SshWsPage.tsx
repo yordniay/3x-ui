@@ -137,6 +137,26 @@ interface SshWsList {
   routing?: SshWsRouting;
 }
 
+
+function randomText(length: number, chars: string): string {
+  const bytes = new Uint32Array(length);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (n) => chars[n % chars.length]).join('');
+}
+
+function generateUsername(existing: SshWsUser[]): string {
+  const taken = new Set(existing.map((u) => u.username));
+  let name = '';
+  do {
+    name = `user${randomText(6, 'abcdefghjkmnpqrstuvwxyz23456789')}`;
+  } while (taken.has(name));
+  return name;
+}
+
+function generatePassword(): string {
+  return randomText(10, 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789');
+}
+
 function formatBytes(bytes?: number): string {
   let value = bytes ?? 0;
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -241,12 +261,23 @@ export default function SshWsPage() {
     [load, messageApi],
   );
 
+  const openCreate = () => {
+    createForm.setFieldsValue({
+      username: generateUsername(users),
+      password: generatePassword(),
+      days: 30,
+      speedMbps: 0,
+      tipo: 'sin-tls',
+    });
+    setCreateOpen(true);
+  };
+
   const onCreate = async () => {
     const values = await createForm.validateFields();
     const ok = await act('/panel/api/sshws/create', {
-      username: values.username,
+      username: (values.username || '').trim() || generateUsername(users),
       days: values.days ?? 30,
-      password: values.password || '',
+      password: (values.password || '').trim() || generatePassword(),
       speedMbps: values.speedMbps ?? 0,
       tls: values.tipo === 'tls',
     });
@@ -501,7 +532,7 @@ export default function SshWsPage() {
                           <Button
                             type="primary"
                             icon={<PlusOutlined aria-hidden />}
-                            onClick={() => setCreateOpen(true)}
+                            onClick={openCreate}
                           >
                             Crear usuario
                           </Button>
@@ -1366,22 +1397,54 @@ export default function SshWsPage() {
           <Form form={createForm} layout="vertical" initialValues={{ days: 30, speedMbps: 0, tipo: 'sin-tls' }}>
             <Form.Item
               name="username"
-              label="Usuario"
+              label="Usuario (automático, editable)"
+              extra="Se genera solo; cámbialo si quieres otro. Vacío = se genera al crear."
               rules={[
-                { required: true, message: 'Pon el usuario' },
                 {
-                  pattern: /^[a-z_][a-z0-9_-]{2,31}$/,
-                  message: 'Minúsculas, números, - o _, 3-32 caracteres',
+                  validator: (_rule, value) =>
+                    !value || /^[a-z_][a-z0-9_-]{2,31}$/.test(value)
+                      ? Promise.resolve()
+                      : Promise.reject(new Error('Minúsculas, números, - o _, 3-32 caracteres')),
                 },
               ]}
             >
-              <Input placeholder="cliente1" autoComplete="off" />
+              <Input
+                placeholder="Automático"
+                autoComplete="off"
+                addonAfter={
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<ReloadOutlined aria-hidden />}
+                    onClick={() => createForm.setFieldValue('username', generateUsername(users))}
+                  >
+                    Generar
+                  </Button>
+                }
+              />
             </Form.Item>
             <Form.Item name="days" label="Días">
               <InputNumber min={1} max={3650} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="password" label="Clave (vacío = automática)">
-              <Input placeholder="Automática" autoComplete="off" />
+            <Form.Item
+              name="password"
+              label="Clave (automática, editable)"
+              extra="Se genera sola; cámbiala si quieres otra. Vacío = se genera al crear."
+            >
+              <Input
+                placeholder="Automática"
+                autoComplete="off"
+                addonAfter={
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<ReloadOutlined aria-hidden />}
+                    onClick={() => createForm.setFieldValue('password', generatePassword())}
+                  >
+                    Generar
+                  </Button>
+                }
+              />
             </Form.Item>
             <Form.Item name="speedMbps" label="Velocidad (Mbps, 0 = sin límite)">
               <InputNumber min={0} max={10000} step={0.5} style={{ width: '100%' }} />
@@ -1422,7 +1485,20 @@ export default function SshWsPage() {
               <Input autoComplete="off" />
             </Form.Item>
             <Form.Item name="password" label="Clave (vacío = no cambiar)">
-              <Input placeholder="Sin cambio" autoComplete="off" />
+              <Input
+                placeholder="Sin cambio"
+                autoComplete="off"
+                addonAfter={
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<ReloadOutlined aria-hidden />}
+                    onClick={() => editForm.setFieldValue('password', generatePassword())}
+                  >
+                    Generar
+                  </Button>
+                }
+              />
             </Form.Item>
             <Form.Item name="editDays" label="Días restantes (0 = sin vencimiento)">
               <InputNumber min={0} max={3650} style={{ width: '100%' }} />
