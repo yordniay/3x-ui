@@ -176,7 +176,7 @@ export default function SshWsPage() {
   const [rules, setRules] = useState('');
   const [rulesDirty, setRulesDirty] = useState(false);
   const rulesDirtyRef = useRef(false);
-  const [openCard, setOpenCard] = useState<string>('red');
+  const [openCard, setOpenCard] = useState<string>('');
   const [dnsFields, setDnsFields] = useState({ dns4_1: '', dns4_2: '', dns6_1: '', dns6_2: '' });
   const dnsDirtyRef = useRef(false);
   const [visualRules, setVisualRules] = useState<SshWsVisualRule[]>([]);
@@ -621,14 +621,6 @@ export default function SshWsPage() {
                           {routing.blocked ?? 0} · Por WARP: {routing.warpCount ?? 0} ·
                           Directas: {routing.directCount ?? 0}
                         </Typography.Text>
-                        {routing.lastBlocked && routing.lastBlocked.length > 0 ? (
-                          <div>
-                            <Typography.Text type="secondary">
-                              Últimos bloqueados:{' '}
-                              {routing.lastBlocked.slice(-5).join(' · ')}
-                            </Typography.Text>
-                          </div>
-                        ) : null}
 
                         {(
                           [
